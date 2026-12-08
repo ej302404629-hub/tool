@@ -1,0 +1,2224 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>程式碼快速編輯與特殊置換工具</title>
+  <style>
+    :root {
+      --bg: #1e1f22;
+      --panel: #2b2d30;
+      --panel-hover: #35383d;
+      --border: #3c3f41;
+      --text: #e6e6e6;
+      --muted: #9aa0a6;
+      --accent: #4c8dff;
+      --accent-hover: #3a7be8;
+      --success: #3fb950;
+      --warning: #d29922;
+      --danger: #f85149;
+      --info: #58a6ff;
+      --editor-bg: #18191c;
+      --gutter-bg: #1c1d20;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* 頂部列 */
+    .topbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .file-title {
+      font-weight: 600;
+      font-size: 14px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .badge {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      background: var(--bg);
+      white-space: nowrap;
+    }
+
+    .badge.modified {
+      color: #ffcf66;
+      border-color: var(--warning);
+      background: rgba(210, 153, 34, 0.14);
+    }
+
+    .badge.backed-up {
+      color: #6ee787;
+      border-color: var(--success);
+      background: rgba(63, 185, 80, 0.14);
+    }
+
+    .badge.fallback {
+      color: #ff9492;
+      border-color: var(--danger);
+      background: rgba(248, 81, 73, 0.14);
+    }
+
+    /* 按鈕通用樣式 */
+    button {
+      border: 1px solid var(--border);
+      background: #33363b;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s, transform 0.05s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    button:hover:not(:disabled) {
+      background: #40444b;
+      border-color: #5a5f66;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-success {
+      background: #238636;
+      border-color: #2ea043;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #2ea043;
+      border-color: #3fb950;
+    }
+
+    .btn-warning {
+      background: #9e6a03;
+      border-color: #bb8009;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-warning:hover:not(:disabled) {
+      background: #bb8009;
+    }
+
+    .btn-danger {
+      background: #da3633;
+      border-color: #f85149;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: #f85149;
+    }
+
+    /* 編輯區 */
+    .editor-wrapper {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+      background: var(--editor-bg);
+    }
+
+    .gutter {
+      width: 56px;
+      background: var(--gutter-bg);
+      border-right: 1px solid var(--border);
+      color: #6b7280;
+      font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.55;
+      padding: 12px 8px 12px 4px;
+      text-align: right;
+      user-select: none;
+      overflow: hidden;
+      white-space: pre;
+      flex-shrink: 0;
+    }
+
+    #editor {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      outline: none;
+      resize: none;
+      background: var(--editor-bg);
+      color: var(--text);
+      font-family: "JetBrains Mono", "Fira Code", Consolas, "Courier New", monospace;
+      font-size: 14px;
+      line-height: 1.55;
+      padding: 12px 14px;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 4;
+    }
+
+    /* 狀態列 */
+    .statusbar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      background: #232528;
+      border-top: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* 底部主按鈕列 */
+    .bottombar {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+
+    .bottombar button {
+      justify-content: center;
+      padding: 11px 8px;
+      font-size: 14px;
+      font-weight: 600;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #btnSave.active-save {
+      background: #238636;
+      border-color: #3fb950;
+      color: #fff;
+      box-shadow: 0 0 12px rgba(63, 185, 80, 0.35);
+    }
+
+    #btnSave.active-save:hover {
+      background: #2ea043;
+    }
+
+    /* 浮動搜尋/置換面板 */
+    .find-panel {
+      position: fixed;
+      top: 56px;
+      right: 16px;
+      width: min(440px, calc(100vw - 32px));
+      background: var(--panel);
+      border: 1px solid #555961;
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      padding: 12px;
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .find-panel.open {
+      display: flex;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .find-panel textarea {
+      width: 100%;
+      min-height: 64px;
+      max-height: 150px;
+      background: var(--editor-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
+      resize: vertical;
+    }
+
+    .find-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .find-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    /* Modal 彈窗 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 200;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      width: min(780px, 100%);
+      max-height: 90dvh;
+      background: var(--panel);
+      border: 1px solid #555961;
+      border-radius: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .modal-sm {
+      width: min(480px, 100%);
+    }
+
+    .modal-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 15px;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-footer {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .special-textarea {
+      width: 100%;
+      height: 280px;
+      background: var(--editor-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre;
+      overflow: auto;
+      resize: vertical;
+    }
+
+    .note-textarea {
+      width: 100%;
+      min-height: 92px;
+      background: var(--editor-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      resize: vertical;
+    }
+
+    .note-textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .number-input {
+      width: 140px;
+      background: var(--editor-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 14px;
+      font-family: Consolas, monospace;
+    }
+
+    .number-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .preset-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .preset-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    .hint-box {
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+      line-height: 1.6;
+    }
+
+    .match-status {
+      font-size: 13px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+
+    .match-status.ok {
+      border-color: var(--success);
+      color: #6ee787;
+      background: rgba(63, 185, 80, 0.12);
+    }
+
+    .match-status.warn {
+      border-color: var(--warning);
+      color: #ffcf66;
+      background: rgba(210, 153, 34, 0.12);
+    }
+
+    .match-status.err {
+      border-color: var(--danger);
+      color: #ff9492;
+      background: rgba(248, 81, 73, 0.12);
+    }
+
+    .match-status.info {
+      border-color: var(--info);
+      color: #8cc4ff;
+      background: rgba(88, 166, 255, 0.12);
+    }
+
+    .segment-list {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-height: 150px;
+      overflow-y: auto;
+      font-size: 12px;
+    }
+
+    .segment-item {
+      padding: 4px 8px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.25);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .segment-item.ok { color: #8af09f; }
+    .segment-item.warn { color: #ffd97d; }
+    .segment-item.info { color: #8cc4ff; }
+    .segment-item.err { color: #ffa19f; }
+
+    /* Toast 提示 */
+    .toast-container {
+      position: fixed;
+      bottom: 78px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 300;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: #16181c;
+      color: var(--text);
+      border: 1px solid #555961;
+      padding: 9px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: fadeInUp 0.2s ease;
+    }
+
+    .toast.success { border-color: var(--success); color: #8af09f; }
+    .toast.warning { border-color: var(--warning); color: #ffd97d; }
+    .toast.error { border-color: var(--danger); color: #ffa19f; }
+
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 640px) {
+      .topbar {
+        padding: 6px 10px;
+      }
+      .bottombar {
+        gap: 5px;
+        padding: 8px 6px calc(8px + env(safe-area-inset-bottom));
+      }
+      .bottombar button {
+        font-size: 11px;
+        padding: 10px 2px;
+        gap: 2px;
+      }
+      .gutter { width: 40px; font-size: 12px; }
+      #editor { font-size: 13px; padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- 頂部工具列 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btnOpen" class="btn-primary">📂 開啟檔案</button>
+        <input id="fallbackFileInput" type="file" style="display:none" />
+        <span id="fileNameDisplay" class="file-title">尚未開啟檔案</span>
+        <span id="badgeModified" class="badge">未修改</span>
+        <span id="badgeBackup" class="badge">未備份</span>
+        <span id="badgeMode" class="badge" style="display:none"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btnUndo" disabled title="復原上一次置換或編輯">↩ 復原</button>
+        <button id="btnSetBackupDir" title="設定或更換備份資料夾">📁 備份目錄：<span id="backupDirLabel">未設定</span></button>
+      </div>
+    </header>
+
+    <!-- 編輯區 -->
+    <main class="editor-wrapper">
+      <div id="gutter" class="gutter">1</div>
+      <textarea id="editor" spellcheck="false" placeholder="請點擊左上角「開啟檔案」載入程式碼或文字檔..."></textarea>
+    </main>
+
+    <!-- 狀態列 -->
+    <div class="statusbar">
+      <span id="cursorInfo">第 1 行，第 1 欄</span>
+      <span id="fileStats">0 字元 ｜ 1 行</span>
+    </div>
+
+    <!-- 底部五大主按鈕 -->
+    <footer class="bottombar">
+      <button id="btnBackup" disabled>💾 備份</button>
+      <button id="btnSave" disabled>✅ 存檔</button>
+      <button id="btnSpecialReplace" disabled>⚡ 特殊置換</button>
+      <button id="btnFindReplace" disabled>🔍 搜尋/置換</button>
+      <button id="btnSplit" disabled>✂️ 拆檔</button>
+    </footer>
+  </div>
+
+  <!-- 浮動搜尋/置換面板 -->
+  <section id="findPanel" class="find-panel">
+    <div class="panel-header">
+      <span>🔍 搜尋 / 置換</span>
+      <button id="btnCloseFind" style="padding: 2px 8px;">✕</button>
+    </div>
+    <label style="font-size:12px; color:var(--muted);">搜尋內容（支援多行段落）：</label>
+    <textarea id="findInput" placeholder="輸入或貼上要搜尋的文字或段落..."></textarea>
+    <label style="font-size:12px; color:var(--muted);">取代為：</label>
+    <textarea id="replaceInput" placeholder="輸入或貼上要取代的內容..."></textarea>
+    <div class="find-controls">
+      <label style="display:flex; align-items:center; gap:6px; cursor:pointer;">
+        <input id="chkCaseSensitive" type="checkbox" checked /> 區分大小寫
+      </label>
+      <span id="findCountLabel" style="color:var(--muted);">0 筆符合</span>
+    </div>
+    <div class="find-actions">
+      <button id="btnFindPrev">⬆ 上一個</button>
+      <button id="btnFindNext">⬇ 下一個</button>
+      <button id="btnReplaceOne" class="btn-primary">取代此筆</button>
+      <button id="btnReplaceAll" class="btn-warning">全部取代</button>
+    </div>
+  </section>
+
+  <!-- 特殊置換 Modal -->
+  <div id="specialModalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <span>⚡ 特殊置換（支援單段與多段整合）</span>
+        <button id="btnCloseSpecial" style="padding: 2px 8px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="hint-box">
+          格式規則（所有標記上下各保留 <strong>3 個空白列</strong>）：<br />
+          • 置換原碼：<code>-置換-</code>　｜　後方插入：<code>-插入-</code>　｜　多段修改分隔：<code>-分隔線-</code>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:13px; color:var(--muted);">貼上完整特殊置換或分段特殊置換區塊：</span>
+          <div style="display:flex; gap:6px;">
+            <button id="btnPasteClipboard">📋 從剪貼簿貼上</button>
+            <button id="btnClearSpecial">🧹 清空</button>
+          </div>
+        </div>
+        <textarea id="specialInput" class="special-textarea" spellcheck="false" placeholder="A&#10;&#10;&#10;&#10;-置換-&#10;&#10;&#10;&#10;B&#10;&#10;&#10;&#10;-分隔線-&#10;&#10;&#10;&#10;C&#10;&#10;&#10;&#10;-插入-&#10;&#10;&#10;&#10;D"></textarea>
+        <div id="specialStatus" class="match-status">請貼上特殊置換內容以自動檢查比對結果。</div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelSpecial">取消</button>
+        <button id="btnApplySpecialAll" class="btn-warning" style="display:none;">全部執行</button>
+        <button id="btnApplySpecial" class="btn-primary" disabled>執行置換</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 拆檔設定 Modal -->
+  <div id="splitModalBackdrop" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <span>✂️ 拆檔設定</span>
+        <button id="btnCloseSplit" style="padding: 2px 8px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:13px; color:var(--muted);" id="splitFileMeta">目前檔案：—</div>
+        <div class="input-row">
+          <label for="splitLinesInput" style="font-size:13px;">每檔拆分行數：</label>
+          <input id="splitLinesInput" class="number-input" type="number" min="1" step="100" value="8000" />
+          <span style="font-size:12px; color:var(--muted);">行</span>
+        </div>
+        <div class="preset-group">
+          <button type="button" class="preset-btn" data-lines="2000">2,000 行</button>
+          <button type="button" class="preset-btn" data-lines="5000">5,000 行</button>
+          <button type="button" class="preset-btn" data-lines="8000">8,000 行</button>
+          <button type="button" class="preset-btn" data-lines="10000">10,000 行</button>
+        </div>
+        <div id="splitPreviewBox" class="match-status info">請輸入每檔拆分行數。</div>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelSplit">取消</button>
+        <button id="btnConfirmSplit" class="btn-primary">選擇存檔路徑並拆檔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 備份備註 Modal -->
+  <div id="backupNoteBackdrop" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <span>💾 備份原檔案與記錄備註</span>
+        <button id="btnCloseBackupNote" style="padding: 2px 8px;">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="backupNoteMeta" class="hint-box"></div>
+        <label for="backupNoteInput" style="font-size:13px; color:var(--text);">
+          這次是進行什麼修改前的備份？
+        </label>
+        <textarea id="backupNoteInput" class="note-textarea" placeholder="輸入備註內容，例如：修改登入驗證邏輯前備份...（可留空，按 Ctrl+Enter 快速確認）"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCancelBackupNote">取消</button>
+        <button id="btnConfirmBackupNote" class="btn-primary">確認備份</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 未備份提醒 Modal -->
+  <div id="confirmSaveBackdrop" class="modal-backdrop">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <span>⚠️ 尚未備份原檔案</span>
+      </div>
+      <div class="modal-body">
+        <p style="margin:0; line-height:1.6; font-size:14px;">
+          目前的原檔案尚未透過「備份」按鈕建立備份複本。<br />
+          存檔將會直接覆蓋原檔案，確定要繼續嗎？
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnConfirmCancel">取消</button>
+        <button id="btnBackupThenSave" class="btn-primary">先備份再存檔</button>
+        <button id="btnForceSave" class="btn-danger">直接覆蓋存檔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 容器 -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script>
+    (() => {
+      // ============================
+      // 常數與狀態變數
+      // ============================
+      const supportsFS = typeof window.showOpenFilePicker === "function" && typeof window.showDirectoryPicker === "function";
+      const DB_NAME = "QuickCodeEditorDB";
+      const STORE_NAME = "handles";
+      const BACKUP_DIR_KEY = "backupDirHandle";
+      const SPLIT_LINES_STORAGE_KEY = "quickCodeEditor_splitLines";
+      const FALLBACK_BAK_LIST_PREFIX = "quickCodeEditor_bakList_";
+      const DEFAULT_SPLIT_LINES = 8000;
+
+      const MAX_UNDO_STEPS = 30;
+      const MAX_UNDO_CHARS = 15 * 1024 * 1024; // 約 30MB UTF-16 字串記憶體上限
+      const LARGE_FILE_THRESHOLD = 50000;
+
+      // 多段修改分隔線：上文換行 + 3個空行 + -分隔線- + 換行 + 3個空行
+      const BLOCK_SEPARATOR_REGEX = /\n[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*-分隔線-[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*\n/g;
+      // 單段操作分隔線：上文換行 + 3個空行 + (-置換- 或 -插入-) + 換行 + 3個空行
+      const SPECIAL_DELIMITER_REGEX = /\n[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*(-置換-|-插入-)[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*\n/g;
+
+      let fileHandle = null;
+      let backupDirHandle = null;
+      let currentFileName = "";
+      let originalFileRawBlob = null;
+      let originalContent = "";
+      let originalEOL = "\n";
+      let hasFileOpen = false;
+      let hasBackedUp = false;
+      let pendingSaveAfterBackup = false;
+      let undoStack = [];
+      let undoTotalChars = 0;
+
+      // 搜尋狀態
+      let findMatches = [];
+      let currentMatchIndex = -1;
+
+      // 特殊置換解析結果（支援多段批次）
+      let parsedBatch = null;
+
+      // ============================
+      // DOM 參考
+      // ============================
+      const editor = document.getElementById("editor");
+      const gutter = document.getElementById("gutter");
+      const fileNameDisplay = document.getElementById("fileNameDisplay");
+      const badgeModified = document.getElementById("badgeModified");
+      const badgeBackup = document.getElementById("badgeBackup");
+      const badgeMode = document.getElementById("badgeMode");
+      const backupDirLabel = document.getElementById("backupDirLabel");
+      const cursorInfo = document.getElementById("cursorInfo");
+      const fileStats = document.getElementById("fileStats");
+
+      const btnOpen = document.getElementById("btnOpen");
+      const fallbackFileInput = document.getElementById("fallbackFileInput");
+      const btnUndo = document.getElementById("btnUndo");
+      const btnSetBackupDir = document.getElementById("btnSetBackupDir");
+      const btnBackup = document.getElementById("btnBackup");
+      const btnSave = document.getElementById("btnSave");
+      const btnSpecialReplace = document.getElementById("btnSpecialReplace");
+      const btnFindReplace = document.getElementById("btnFindReplace");
+      const btnSplit = document.getElementById("btnSplit");
+
+      // 搜尋面板 DOM
+      const findPanel = document.getElementById("findPanel");
+      const btnCloseFind = document.getElementById("btnCloseFind");
+      const findInput = document.getElementById("findInput");
+      const replaceInput = document.getElementById("replaceInput");
+      const chkCaseSensitive = document.getElementById("chkCaseSensitive");
+      const findCountLabel = document.getElementById("findCountLabel");
+      const btnFindPrev = document.getElementById("btnFindPrev");
+      const btnFindNext = document.getElementById("btnFindNext");
+      const btnReplaceOne = document.getElementById("btnReplaceOne");
+      const btnReplaceAll = document.getElementById("btnReplaceAll");
+
+      // 特殊置換 Modal DOM
+      const specialModalBackdrop = document.getElementById("specialModalBackdrop");
+      const btnCloseSpecial = document.getElementById("btnCloseSpecial");
+      const btnCancelSpecial = document.getElementById("btnCancelSpecial");
+      const btnPasteClipboard = document.getElementById("btnPasteClipboard");
+      const btnClearSpecial = document.getElementById("btnClearSpecial");
+      const specialInput = document.getElementById("specialInput");
+      const specialStatus = document.getElementById("specialStatus");
+      const btnApplySpecial = document.getElementById("btnApplySpecial");
+      const btnApplySpecialAll = document.getElementById("btnApplySpecialAll");
+
+      // 拆檔 Modal DOM
+      const splitModalBackdrop = document.getElementById("splitModalBackdrop");
+      const btnCloseSplit = document.getElementById("btnCloseSplit");
+      const btnCancelSplit = document.getElementById("btnCancelSplit");
+      const btnConfirmSplit = document.getElementById("btnConfirmSplit");
+      const splitFileMeta = document.getElementById("splitFileMeta");
+      const splitLinesInput = document.getElementById("splitLinesInput");
+      const splitPreviewBox = document.getElementById("splitPreviewBox");
+      const presetButtons = document.querySelectorAll(".preset-btn");
+
+      // 備份備註 Modal DOM
+      const backupNoteBackdrop = document.getElementById("backupNoteBackdrop");
+      const btnCloseBackupNote = document.getElementById("btnCloseBackupNote");
+      const btnCancelBackupNote = document.getElementById("btnCancelBackupNote");
+      const btnConfirmBackupNote = document.getElementById("btnConfirmBackupNote");
+      const backupNoteMeta = document.getElementById("backupNoteMeta");
+      const backupNoteInput = document.getElementById("backupNoteInput");
+
+      // 未備份提醒 Modal DOM
+      const confirmSaveBackdrop = document.getElementById("confirmSaveBackdrop");
+      const btnConfirmCancel = document.getElementById("btnConfirmCancel");
+      const btnBackupThenSave = document.getElementById("btnBackupThenSave");
+      const btnForceSave = document.getElementById("btnForceSave");
+
+      const toastContainer = document.getElementById("toastContainer");
+
+      // ============================
+      // 工具函式與防抖機制
+      // ============================
+      function debounce(fn, delay) {
+        let timer = null;
+        const debounced = (...args) => {
+          if (timer !== null) clearTimeout(timer);
+          timer = setTimeout(() => {
+            timer = null;
+            fn(...args);
+          }, delay);
+        };
+        debounced.cancel = () => {
+          if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+          }
+        };
+        return debounced;
+      }
+
+      function showToast(message, type = "") {
+        const el = document.createElement("div");
+        el.className = `toast ${type}`;
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = "0";
+          el.style.transition = "opacity 0.25s";
+          setTimeout(() => el.remove(), 260);
+        }, 3000);
+      }
+
+      function escapeHtml(str) {
+        return str
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function normalizeEOL(text) {
+        return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      }
+
+      function restoreEOL(text, eol) {
+        return eol === "\r\n" ? text.replace(/\n/g, "\r\n") : text;
+      }
+
+      function splitFileName(name) {
+        const dotIdx = name.lastIndexOf(".");
+        if (dotIdx <= 0) return { base: name, ext: "" };
+        return { base: name.slice(0, dotIdx), ext: name.slice(dotIdx) };
+      }
+
+      function formatLocalTimestamp(date = new Date()) {
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+               `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function getSavedSplitLines() {
+        try {
+          const val = parseInt(localStorage.getItem(SPLIT_LINES_STORAGE_KEY), 10);
+          return Number.isFinite(val) && val >= 1 ? val : DEFAULT_SPLIT_LINES;
+        } catch {
+          return DEFAULT_SPLIT_LINES;
+        }
+      }
+
+      function saveSplitLines(lines) {
+        try {
+          localStorage.setItem(SPLIT_LINES_STORAGE_KEY, String(lines));
+        } catch {
+          // 忽略 storage 限制
+        }
+      }
+
+      // ============================
+      // IndexedDB：儲存備份資料夾 Handle
+      // ============================
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          try {
+            const req = indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains(STORE_NAME)) {
+                db.createObjectStore(STORE_NAME);
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          } catch (err) {
+            reject(err);
+          }
+        });
+      }
+
+      async function saveBackupDirToCache(handle) {
+        try {
+          const db = await openDB();
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readwrite");
+            tx.objectStore(STORE_NAME).put(handle, BACKUP_DIR_KEY);
+            tx.oncomplete = resolve;
+            tx.onerror = () => reject(tx.error);
+          });
+        } catch (err) {
+          console.warn("無法將備份資料夾寫入 IndexedDB（可能為 file:// 環境限制）：", err);
+        }
+      }
+
+      async function loadBackupDirFromCache() {
+        try {
+          const db = await openDB();
+          return await new Promise((resolve, reject) => {
+            const tx = db.transaction(STORE_NAME, "readonly");
+            const req = tx.objectStore(STORE_NAME).get(BACKUP_DIR_KEY);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => reject(req.error);
+          });
+        } catch {
+          return null;
+        }
+      }
+
+      async function ensurePermission(handle, mode = "readwrite") {
+        if (!handle || typeof handle.queryPermission !== "function") return true;
+        const opts = { mode };
+        if ((await handle.queryPermission(opts)) === "granted") return true;
+        if ((await handle.requestPermission(opts)) === "granted") return true;
+        return false;
+      }
+
+      // ============================
+      // UI 更新
+      // ============================
+      function updateGutter() {
+        const lines = editor.value.split("\n").length;
+        const nums = new Array(lines);
+        for (let i = 0; i < lines; i++) nums[i] = i + 1;
+        gutter.textContent = nums.join("\n") + "\n";
+        fileStats.textContent = `${editor.value.length.toLocaleString()} 字元 ｜ ${lines.toLocaleString()} 行`;
+      }
+
+      function updateCursorInfo() {
+        const pos = editor.selectionStart;
+        const before = editor.value.slice(0, pos);
+        const lines = before.split("\n");
+        const line = lines.length;
+        const col = lines[lines.length - 1].length + 1;
+        cursorInfo.textContent = `第 ${line} 行，第 ${col} 欄`;
+      }
+
+      function isModified() {
+        return hasFileOpen && editor.value !== originalContent;
+      }
+
+      function updateUIState() {
+        const mod = isModified();
+        fileNameDisplay.textContent = hasFileOpen ? currentFileName : "尚未開啟檔案";
+
+        badgeModified.textContent = mod ? "已修改" : "未修改";
+        badgeModified.classList.toggle("modified", mod);
+
+        badgeBackup.textContent = hasBackedUp ? "已備份" : "未備份";
+        badgeBackup.classList.toggle("backed-up", hasBackedUp);
+
+        btnBackup.disabled = !hasFileOpen;
+        btnSpecialReplace.disabled = !hasFileOpen;
+        btnFindReplace.disabled = !hasFileOpen;
+        btnSplit.disabled = !hasFileOpen;
+        btnUndo.disabled = undoStack.length === 0;
+
+        btnSave.disabled = !mod;
+        btnSave.classList.toggle("active-save", mod);
+
+        backupDirLabel.textContent = backupDirHandle ? backupDirHandle.name : (supportsFS ? "未設定" : "相容下載模式");
+      }
+
+      function pushUndoState() {
+        const val = editor.value;
+        if (undoStack.length > 0 && undoStack[undoStack.length - 1] === val) return;
+        undoStack.push(val);
+        undoTotalChars += val.length;
+        while (undoStack.length > 1 && (undoStack.length > MAX_UNDO_STEPS || undoTotalChars > MAX_UNDO_CHARS)) {
+          const removed = undoStack.shift();
+          undoTotalChars -= removed.length;
+        }
+        updateUIState();
+      }
+
+      function scrollToSelection(start, end) {
+        editor.focus();
+        editor.setSelectionRange(start, end);
+        const linesBefore = editor.value.slice(0, start).split("\n").length;
+        const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 22;
+        editor.scrollTop = Math.max(0, (linesBefore - 5) * lineHeight);
+        gutter.scrollTop = editor.scrollTop;
+        updateCursorInfo();
+      }
+
+      // ============================
+      // 開啟檔案
+      // ============================
+      async function openFile() {
+        if (isModified()) {
+          if (!confirm("目前檔案有未儲存的修改，確定要開啟其他檔案嗎？")) return;
+        }
+
+        if (supportsFS) {
+          try {
+            const [handle] = await window.showOpenFilePicker({
+              multiple: false,
+              types: [
+                {
+                  description: "程式碼與文字檔案",
+                  accept: {
+                    "text/plain": [
+                      ".txt", ".md", ".html", ".htm", ".css", ".js", ".mjs", ".cjs",
+                      ".ts", ".tsx", ".jsx", ".json", ".py", ".mel", ".tcl",
+                      ".xml", ".yaml", ".yml", ".ini", ".cfg", ".csv", ".sql",
+                      ".sh", ".bat", ".ps1", ".c", ".cpp", ".h", ".hpp", ".cs",
+                      ".java", ".go", ".rs", ".php", ".rb", ".glsl", ".hlsl"
+                    ]
+                  }
+                }
+              ],
+              excludeAcceptAllOption: false
+            });
+            const file = await handle.getFile();
+            const rawText = await file.text();
+            fileHandle = handle;
+            originalFileRawBlob = file;
+            loadFileIntoEditor(file.name, rawText);
+          } catch (err) {
+            if (err.name !== "AbortError") {
+              showToast("開啟檔案失敗：" + err.message, "error");
+            }
+          }
+        } else {
+          fallbackFileInput.value = "";
+          fallbackFileInput.click();
+        }
+      }
+
+      fallbackFileInput.addEventListener("change", async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        fileHandle = null;
+        originalFileRawBlob = file;
+        const rawText = await file.text();
+        loadFileIntoEditor(file.name, rawText);
+      });
+
+      function loadFileIntoEditor(name, rawText) {
+        originalEOL = rawText.includes("\r\n") ? "\r\n" : "\n";
+        const normalized = normalizeEOL(rawText);
+        currentFileName = name;
+        originalContent = normalized;
+        hasFileOpen = true;
+        hasBackedUp = false;
+        undoStack = [];
+        undoTotalChars = 0;
+        editor.value = normalized;
+        editor.scrollTop = 0;
+        gutter.scrollTop = 0;
+        updateGutter();
+        updateCursorInfo();
+        updateUIState();
+        showToast(`已開啟：${name}`, "success");
+      }
+
+      // ============================
+      // 指定備份資料夾、備份備註與清單更新
+      // ============================
+      async function selectBackupDirectory() {
+        if (!supportsFS) {
+          showToast("目前瀏覽器不支援指定本機資料夾，將以「下載備份檔」模式運作。", "warning");
+          return false;
+        }
+        try {
+          const dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          backupDirHandle = dirHandle;
+          await saveBackupDirToCache(dirHandle);
+          updateUIState();
+          showToast(`已設定備份資料夾：${dirHandle.name}`, "success");
+          return true;
+        } catch (err) {
+          if (err.name !== "AbortError") {
+            showToast("選擇資料夾失敗：" + err.message, "error");
+          }
+          return false;
+        }
+      }
+
+      async function fileExistsInDir(dirHandle, filename) {
+        try {
+          await dirHandle.getFileHandle(filename);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function openBackupNoteModal(saveAfter = false) {
+        if (!hasFileOpen) return;
+        pendingSaveAfterBackup = saveAfter;
+        const { base } = splitFileName(currentFileName);
+        const listFileName = `${base}_bak_list.txt`;
+        const dirText = backupDirHandle
+          ? `<code>${escapeHtml(backupDirHandle.name)}</code>`
+          : (supportsFS ? "尚未指定（確認後將跳出資料夾選擇視窗）" : "相容下載模式");
+
+        backupNoteMeta.innerHTML =
+          `• 備份來源：<strong>${escapeHtml(currentFileName)}</strong>（未修改原檔）<br />` +
+          `• 備份目錄：${dirText}<br />` +
+          `• 清單檔案：<code>${escapeHtml(listFileName)}</code>`;
+        backupNoteInput.value = "";
+        btnConfirmBackupNote.textContent = saveAfter ? "確認備份並存檔" : "確認備份";
+        backupNoteBackdrop.classList.add("open");
+        setTimeout(() => backupNoteInput.focus(), 50);
+      }
+
+      function closeBackupNoteModal() {
+        backupNoteBackdrop.classList.remove("open");
+        pendingSaveAfterBackup = false;
+      }
+
+      function buildBackupListEntry(savedFileName, note) {
+        const cleanNote = note.trim().replace(/\r?\n+/g, " / ") || "（無備註）";
+        const timestamp = formatLocalTimestamp();
+        return `${savedFileName} | ${cleanNote} (${timestamp})`;
+      }
+
+      async function appendBackupListInDir(dirHandle, baseName, entryLine) {
+        const listFileName = `${baseName}_bak_list.txt`;
+        let existingText = "";
+        try {
+          const existingHandle = await dirHandle.getFileHandle(listFileName);
+          const existingFile = await existingHandle.getFile();
+          existingText = await existingFile.text();
+        } catch {
+          existingText = "";
+        }
+
+        const normalized = normalizeEOL(existingText);
+        const prefix = normalized.length > 0 && !normalized.endsWith("\n") ? "\n" : "";
+        const updatedText = restoreEOL(normalized + prefix + entryLine + "\n", originalEOL);
+
+        const listHandle = await dirHandle.getFileHandle(listFileName, { create: true });
+        const writable = await listHandle.createWritable();
+        await writable.write(updatedText);
+        await writable.close();
+        return listFileName;
+      }
+
+      async function backupOriginalFile(note = "") {
+        if (!hasFileOpen) return false;
+
+        let originalBlob;
+        try {
+          if (fileHandle) {
+            originalBlob = await fileHandle.getFile();
+          } else if (originalFileRawBlob) {
+            originalBlob = originalFileRawBlob;
+          } else {
+            originalBlob = new Blob([restoreEOL(originalContent, originalEOL)], { type: "text/plain;charset=utf-8" });
+          }
+        } catch (err) {
+          showToast("讀取原檔案失敗：" + err.message, "error");
+          return false;
+        }
+
+        const { base, ext } = splitFileName(currentFileName);
+
+        if (supportsFS) {
+          if (!backupDirHandle) {
+            const ok = await selectBackupDirectory();
+            if (!ok) return false;
+          }
+
+          try {
+            const granted = await ensurePermission(backupDirHandle, "readwrite");
+            if (!granted) {
+              showToast("未取得備份資料夾寫入權限。", "warning");
+              return false;
+            }
+
+            let targetName = currentFileName;
+            let version = 1;
+            while (await fileExistsInDir(backupDirHandle, targetName)) {
+              targetName = `${base}_v${version}${ext}`;
+              version++;
+            }
+
+            const backupFileHandle = await backupDirHandle.getFileHandle(targetName, { create: true });
+            const writable = await backupFileHandle.createWritable();
+            await writable.write(await originalBlob.arrayBuffer());
+            await writable.close();
+
+            const entryLine = buildBackupListEntry(targetName, note);
+            const listFileName = await appendBackupListInDir(backupDirHandle, base, entryLine);
+
+            hasBackedUp = true;
+            updateUIState();
+            showToast(`已備份「${targetName}」並更新清單「${listFileName}」`, "success");
+            return true;
+          } catch (err) {
+            showToast("備份失敗：" + err.message, "error");
+            return false;
+          }
+        } else {
+          // 相容下載模式：以 localStorage 累計備份清單並一併下載
+          const listKey = FALLBACK_BAK_LIST_PREFIX + base;
+          let existingList = "";
+          try {
+            existingList = localStorage.getItem(listKey) || "";
+          } catch {
+            existingList = "";
+          }
+
+          const existingLines = existingList ? normalizeEOL(existingList).trimEnd().split("\n") : [];
+          const nextVer = existingLines.length;
+          const backupName = nextVer === 0 ? currentFileName : `${base}_v${nextVer}${ext}`;
+          const entryLine = buildBackupListEntry(backupName, note);
+
+          const normalized = normalizeEOL(existingList);
+          const prefix = normalized.length > 0 && !normalized.endsWith("\n") ? "\n" : "";
+          const updatedList = normalized + prefix + entryLine + "\n";
+
+          try {
+            localStorage.setItem(listKey, updatedList);
+          } catch {
+            // 忽略 storage 限制
+          }
+
+          triggerDownload(originalBlob, backupName);
+          await new Promise((r) => setTimeout(r, 150));
+          const listFileName = `${base}_bak_list.txt`;
+          const listBlob = new Blob([restoreEOL(updatedList, originalEOL)], { type: "text/plain;charset=utf-8" });
+          triggerDownload(listBlob, listFileName);
+
+          hasBackedUp = true;
+          updateUIState();
+          showToast(`已下載備份「${backupName}」與清單「${listFileName}」`, "success");
+          return true;
+        }
+      }
+
+      // ============================
+      // 存檔（覆蓋原檔）
+      // ============================
+      function requestSave() {
+        if (!isModified()) return;
+        if (!hasBackedUp) {
+          confirmSaveBackdrop.classList.add("open");
+        } else {
+          executeSave();
+        }
+      }
+
+      async function executeSave() {
+        confirmSaveBackdrop.classList.remove("open");
+        const contentToSave = restoreEOL(editor.value, originalEOL);
+
+        if (supportsFS && fileHandle) {
+          try {
+            const granted = await ensurePermission(fileHandle, "readwrite");
+            if (!granted) {
+              showToast("未取得原檔案寫入權限，無法存檔。", "warning");
+              return;
+            }
+            const writable = await fileHandle.createWritable();
+            await writable.write(contentToSave);
+            await writable.close();
+
+            originalContent = editor.value;
+            originalFileRawBlob = await fileHandle.getFile();
+            hasBackedUp = false;
+            updateUIState();
+            showToast(`已覆蓋存檔：${currentFileName}`, "success");
+          } catch (err) {
+            showToast("存檔失敗：" + err.message, "error");
+          }
+        } else {
+          const blob = new Blob([contentToSave], { type: "text/plain;charset=utf-8" });
+          triggerDownload(blob, currentFileName);
+          originalContent = editor.value;
+          originalFileRawBlob = blob;
+          hasBackedUp = false;
+          updateUIState();
+          showToast(`已匯出存檔：${currentFileName}`, "success");
+        }
+      }
+
+      // ============================
+      // 拆檔（支援自訂行數）
+      // ============================
+      function openSplitModal() {
+        if (!hasFileOpen) return;
+        splitLinesInput.value = getSavedSplitLines();
+        btnConfirmSplit.textContent = supportsFS ? "選擇存檔路徑並拆檔" : "確認並下載拆檔";
+        updateSplitPreview();
+        splitModalBackdrop.classList.add("open");
+        setTimeout(() => splitLinesInput.focus(), 50);
+      }
+
+      function closeSplitModal() {
+        splitModalBackdrop.classList.remove("open");
+      }
+
+      function updateSplitPreview() {
+        const lines = editor.value.split("\n");
+        const totalLines = lines.length;
+        splitFileMeta.textContent = `目前檔案：${currentFileName}（共 ${totalLines.toLocaleString()} 行）`;
+
+        const linesPerPart = parseInt(splitLinesInput.value, 10);
+        if (!Number.isFinite(linesPerPart) || linesPerPart < 1) {
+          splitPreviewBox.className = "match-status err";
+          splitPreviewBox.textContent = "請輸入大於或等於 1 的有效行數。";
+          btnConfirmSplit.disabled = true;
+          return;
+        }
+
+        const totalParts = Math.max(1, Math.ceil(totalLines / linesPerPart));
+        const padLen = Math.max(2, String(totalParts).length);
+        const { base, ext } = splitFileName(currentFileName);
+        const firstPartName = `${base}_part${String(1).padStart(padLen, "0")}${ext}`;
+        const lastPartName = `${base}_part${String(totalParts).padStart(padLen, "0")}${ext}`;
+        const rangeLabel = totalParts === 1 ? firstPartName : `${firstPartName} ～ ${lastPartName}`;
+        const lastPartLines = totalLines - (totalParts - 1) * linesPerPart;
+
+        splitPreviewBox.className = "match-status info";
+        splitPreviewBox.innerHTML =
+          `預計拆分為 <strong>${totalParts}</strong> 個檔案：<code>${escapeHtml(rangeLabel)}</code><br />` +
+          (totalParts === 1
+            ? `共 ${totalLines.toLocaleString()} 行（未超過每檔上限）。`
+            : `前 ${totalParts - 1} 檔各 ${linesPerPart.toLocaleString()} 行，最後 1 檔 ${lastPartLines.toLocaleString()} 行。`);
+        btnConfirmSplit.disabled = false;
+      }
+
+      async function executeSplitFile() {
+        if (!hasFileOpen) return;
+        const linesPerPart = parseInt(splitLinesInput.value, 10);
+        if (!Number.isFinite(linesPerPart) || linesPerPart < 1) {
+          showToast("請輸入有效的拆分行數。", "warning");
+          return;
+        }
+
+        saveSplitLines(linesPerPart);
+
+        const lines = editor.value.split("\n");
+        const totalLines = lines.length;
+        const totalParts = Math.max(1, Math.ceil(totalLines / linesPerPart));
+        const padLen = Math.max(2, String(totalParts).length);
+        const { base, ext } = splitFileName(currentFileName);
+
+        if (supportsFS) {
+          let targetDirHandle;
+          try {
+            targetDirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+          } catch (err) {
+            if (err.name !== "AbortError") {
+              showToast("選擇存檔路徑失敗：" + err.message, "error");
+            }
+            return;
+          }
+
+          const granted = await ensurePermission(targetDirHandle, "readwrite");
+          if (!granted) {
+            showToast("未取得目標資料夾寫入權限。", "warning");
+            return;
+          }
+
+          try {
+            for (let i = 0; i < totalParts; i++) {
+              const start = i * linesPerPart;
+              const chunkText = restoreEOL(lines.slice(start, start + linesPerPart).join("\n"), originalEOL);
+              const partNum = String(i + 1).padStart(padLen, "0");
+              const partFileName = `${base}_part${partNum}${ext}`;
+
+              const partHandle = await targetDirHandle.getFileHandle(partFileName, { create: true });
+              const writable = await partHandle.createWritable();
+              await writable.write(chunkText);
+              await writable.close();
+            }
+            closeSplitModal();
+            showToast(`拆檔完成！已輸出 ${totalParts} 個檔案至「${targetDirHandle.name}」`, "success");
+          } catch (err) {
+            showToast("拆檔寫入失敗：" + err.message, "error");
+          }
+        } else {
+          for (let i = 0; i < totalParts; i++) {
+            const start = i * linesPerPart;
+            const chunkText = restoreEOL(lines.slice(start, start + linesPerPart).join("\n"), originalEOL);
+            const partNum = String(i + 1).padStart(padLen, "0");
+            const partFileName = `${base}_part${partNum}${ext}`;
+            const blob = new Blob([chunkText], { type: "text/plain;charset=utf-8" });
+            triggerDownload(blob, partFileName);
+            if (i < totalParts - 1) {
+              await new Promise((r) => setTimeout(r, 150));
+            }
+          }
+          closeSplitModal();
+          showToast(`已開始下載 ${totalParts} 個拆檔！`, "success");
+        }
+      }
+
+      // ============================
+      // 特殊置換邏輯（支援多段 -分隔線- 與 -置換- / -插入-）
+      // ============================
+      function openSpecialModal() {
+        specialModalBackdrop.classList.add("open");
+        validateSpecialInput();
+        setTimeout(() => specialInput.focus(), 50);
+      }
+
+      function closeSpecialModal() {
+        debouncedValidateSpecial.cancel();
+        specialModalBackdrop.classList.remove("open");
+      }
+
+      function findAllOccurrences(haystack, needle) {
+        if (!needle) return [];
+        const indices = [];
+        let start = 0;
+        while (true) {
+          const idx = haystack.indexOf(needle, start);
+          if (idx === -1) break;
+          indices.push(idx);
+          start = idx + needle.length;
+        }
+        return indices;
+      }
+
+      function isAlreadyInsertedAt(text, idx, oldCode, newCode) {
+        const after = text.slice(idx + oldCode.length);
+        return after.startsWith("\n" + newCode) || after.startsWith(newCode);
+      }
+
+      function splitSpecialBlocks(raw) {
+        const matches = [...raw.matchAll(BLOCK_SEPARATOR_REGEX)];
+        if (matches.length === 0) return [raw];
+        const segments = [];
+        let lastIndex = 0;
+        for (const m of matches) {
+          segments.push(raw.slice(lastIndex, m.index));
+          lastIndex = m.index + m[0].length;
+        }
+        segments.push(raw.slice(lastIndex));
+        return segments;
+      }
+
+      function validateSpecialInput() {
+        const raw = normalizeEOL(specialInput.value);
+        parsedBatch = null;
+        btnApplySpecial.disabled = true;
+        btnApplySpecial.textContent = "執行置換";
+        btnApplySpecialAll.style.display = "none";
+
+        if (!raw.trim()) {
+          specialStatus.className = "match-status";
+          specialStatus.textContent = "請貼上特殊置換內容以自動檢查比對結果。";
+          return;
+        }
+
+        const rawSegments = splitSpecialBlocks(raw);
+        let simText = editor.value;
+        const analyzed = [];
+
+        for (let i = 0; i < rawSegments.length; i++) {
+          const segIndex = i + 1;
+          const segText = rawSegments[i];
+          const delimMatches = [...segText.matchAll(SPECIAL_DELIMITER_REGEX)];
+
+          if (delimMatches.length === 0) {
+            analyzed.push({
+              index: segIndex,
+              status: "error",
+              mode: "unknown",
+              message: "格式錯誤：找不到有效的操作標記（需為「空三列 + -置換- 或 -插入- + 空三列」）。"
+            });
+            continue;
+          }
+
+          if (delimMatches.length > 1) {
+            analyzed.push({
+              index: segIndex,
+              status: "error",
+              mode: "unknown",
+              message: "格式錯誤：單一段落偵測到多個 -置換- / -插入-，多段修改請使用「空三列 + -分隔線- + 空三列」隔開。"
+            });
+            continue;
+          }
+
+          const match = delimMatches[0];
+          const mode = match[1] === "-插入-" ? "insert" : "replace";
+          const modeLabel = mode === "insert" ? "插入" : "置換";
+          const oldCode = segText.slice(0, match.index);
+          const newCode = segText.slice(match.index + match[0].length);
+
+          if (!oldCode) {
+            analyzed.push({
+              index: segIndex,
+              status: "error",
+              mode,
+              message: `[${modeLabel}] 格式錯誤：上文（原始程式碼）不能為空。`
+            });
+            continue;
+          }
+
+          const matches = findAllOccurrences(simText, oldCode);
+
+          if (mode === "replace") {
+            if (matches.length === 0) {
+              const newMatches = newCode ? findAllOccurrences(simText, newCode) : [];
+              if (newMatches.length > 0) {
+                analyzed.push({
+                  index: segIndex,
+                  status: "already_done",
+                  mode,
+                  oldCode,
+                  newCode,
+                  matches: [],
+                  message: `[置換] 已經置換過（找不到原碼，但已偵測到新程式碼 ${newMatches.length} 處）。`
+                });
+              } else {
+                analyzed.push({
+                  index: segIndex,
+                  status: "error",
+                  mode,
+                  oldCode,
+                  newCode,
+                  matches: [],
+                  message: "[置換] 找不到符合的原始程式碼，請確認縮排、空白或上下文是否一致。"
+                });
+              }
+              continue;
+            }
+
+            const firstIdx = matches[0];
+            simText = simText.slice(0, firstIdx) + newCode + simText.slice(firstIdx + oldCode.length);
+
+            if (matches.length === 1) {
+              analyzed.push({
+                index: segIndex,
+                status: "ready",
+                mode,
+                oldCode,
+                newCode,
+                matches,
+                message: "[置換] 找到 1 處完全符合，可安全執行。"
+              });
+            } else {
+              analyzed.push({
+                index: segIndex,
+                status: "multi",
+                mode,
+                oldCode,
+                newCode,
+                matches,
+                message: `[置換] 找到 ${matches.length} 處符合（預設執行第 1 處）。`
+              });
+            }
+          } else {
+            if (!newCode) {
+              analyzed.push({
+                index: segIndex,
+                status: "error",
+                mode,
+                oldCode,
+                newCode,
+                matches: [],
+                message: "[插入] 格式錯誤：下文（要插入的新程式碼）不能為空。"
+              });
+              continue;
+            }
+
+            if (matches.length === 0) {
+              analyzed.push({
+                index: segIndex,
+                status: "error",
+                mode,
+                oldCode,
+                newCode,
+                matches: [],
+                message: "[插入] 找不到符合的原始程式碼定位點，無法插入。"
+              });
+              continue;
+            }
+
+            const pendingMatches = [];
+            let alreadyInsertedCount = 0;
+            for (const idx of matches) {
+              if (isAlreadyInsertedAt(simText, idx, oldCode, newCode)) {
+                alreadyInsertedCount++;
+              } else {
+                pendingMatches.push(idx);
+              }
+            }
+
+            if (pendingMatches.length === 0) {
+              analyzed.push({
+                index: segIndex,
+                status: "already_done",
+                mode,
+                oldCode,
+                newCode,
+                matches: [],
+                message: "[插入] 已經插入過（原程式碼後方已存在相同新程式碼）。"
+              });
+              continue;
+            }
+
+            const insertPos = pendingMatches[0] + oldCode.length;
+            simText = simText.slice(0, insertPos) + "\n" + newCode + simText.slice(insertPos);
+
+            if (matches.length === 1) {
+              analyzed.push({
+                index: segIndex,
+                status: "ready",
+                mode,
+                oldCode,
+                newCode,
+                matches: pendingMatches,
+                message: "[插入] 找到 1 處定位點且尚未插入，可安全執行。"
+              });
+            } else {
+              analyzed.push({
+                index: segIndex,
+                status: "multi",
+                mode,
+                oldCode,
+                newCode,
+                matches: pendingMatches,
+                message: `[插入] 找到 ${matches.length} 處定位點（${alreadyInsertedCount} 處已插入，${pendingMatches.length} 處待插入）。`
+              });
+            }
+          }
+        }
+
+        // ===== 單段顯示邏輯 =====
+        if (analyzed.length === 1) {
+          const item = analyzed[0];
+          const actionText = item.mode === "insert" ? "插入" : "置換";
+
+          if (item.status === "error") {
+            specialStatus.className = "match-status err";
+            specialStatus.textContent = "❌ " + item.message;
+            return;
+          }
+          if (item.status === "already_done") {
+            specialStatus.className = "match-status info";
+            specialStatus.textContent = "ℹ️ " + item.message;
+            btnApplySpecial.textContent = `執行${actionText}`;
+            btnApplySpecial.disabled = true;
+            return;
+          }
+
+          parsedBatch = { items: analyzed, isMultiBlock: false };
+
+          if (item.status === "ready") {
+            specialStatus.className = "match-status ok";
+            specialStatus.textContent = "✅ " + item.message;
+            btnApplySpecial.textContent = `執行${actionText}`;
+            btnApplySpecial.disabled = false;
+          } else {
+            specialStatus.className = "match-status warn";
+            specialStatus.textContent = "⚠️ " + item.message;
+            btnApplySpecial.textContent = `${actionText}第 1 處`;
+            btnApplySpecial.disabled = false;
+            if (item.matches.length > 1) {
+              btnApplySpecialAll.textContent = `全部${actionText} (${item.matches.length} 處)`;
+              btnApplySpecialAll.style.display = "inline-flex";
+            }
+          }
+          return;
+        }
+
+        // ===== 多段整合顯示邏輯 =====
+        const errorItems = analyzed.filter((x) => x.status === "error");
+        const doneItems = analyzed.filter((x) => x.status === "already_done");
+        const multiItems = analyzed.filter((x) => x.status === "multi");
+        const runnableItems = analyzed.filter((x) => x.status === "ready" || x.status === "multi");
+
+        let summaryClass = "ok";
+        let summaryText = "";
+
+        if (errorItems.length > 0) {
+          summaryClass = "err";
+          summaryText = `❌ 共偵測到 ${analyzed.length} 段修改，其中 ${errorItems.length} 段有錯誤，請修正後再執行。`;
+        } else if (runnableItems.length === 0) {
+          summaryClass = "info";
+          summaryText = `ℹ️ 共偵測到 ${analyzed.length} 段修改，全部皆已置換或插入過，無需重複執行。`;
+        } else if (multiItems.length > 0) {
+          summaryClass = "warn";
+          summaryText = `⚠️ 共 ${analyzed.length} 段：可執行 ${runnableItems.length} 段` +
+            (doneItems.length > 0 ? `、自動略過已執行 ${doneItems.length} 段` : "") +
+            `（含 ${multiItems.length} 段多處符合，將依序套用第 1 處）。`;
+        } else {
+          summaryClass = "ok";
+          summaryText = `✅ 共 ${analyzed.length} 段全部通過檢查：可執行 ${runnableItems.length} 段` +
+            (doneItems.length > 0 ? `（將自動略過已執行 ${doneItems.length} 段）` : "") + "。";
+        }
+
+        const listHtml = analyzed.map((item) => {
+          const iconMap = { ready: "✅", multi: "⚠️", already_done: "ℹ️", error: "❌" };
+          const clsMap = { ready: "ok", multi: "warn", already_done: "info", error: "err" };
+          return `<div class="segment-item ${clsMap[item.status]}">${iconMap[item.status]} 第 ${item.index} 段：${escapeHtml(item.message)}</div>`;
+        }).join("");
+
+        specialStatus.className = `match-status ${summaryClass}`;
+        specialStatus.innerHTML = `<div>${escapeHtml(summaryText)}</div><div class="segment-list">${listHtml}</div>`;
+
+        if (errorItems.length === 0 && runnableItems.length > 0) {
+          parsedBatch = { items: analyzed, isMultiBlock: true };
+          btnApplySpecial.textContent = `一次執行全部 (${runnableItems.length} 段)`;
+          btnApplySpecial.disabled = false;
+        }
+      }
+
+      const debouncedValidateSpecial = debounce(validateSpecialInput, 280);
+
+      function applySpecialBatch(replaceAllSingle = false) {
+        if (!parsedBatch) return;
+        const { items, isMultiBlock } = parsedBatch;
+        pushUndoState();
+
+        let text = editor.value;
+        let firstHighlightStart = null;
+        let firstHighlightEnd = null;
+        let executedCount = 0;
+        let skippedCount = 0;
+
+        if (!isMultiBlock) {
+          const item = items[0];
+          const { mode, oldCode, newCode } = item;
+
+          if (mode === "replace") {
+            const matches = findAllOccurrences(text, oldCode);
+            if (matches.length === 0) {
+              showToast("找不到符合的原始程式碼，操作已取消。", "error");
+              return;
+            }
+            firstHighlightStart = matches[0];
+            firstHighlightEnd = matches[0] + newCode.length;
+
+            if (replaceAllSingle) {
+              text = text.split(oldCode).join(newCode);
+              executedCount = matches.length;
+            } else {
+              const idx = matches[0];
+              text = text.slice(0, idx) + newCode + text.slice(idx + oldCode.length);
+              executedCount = 1;
+            }
+          } else {
+            const matches = findAllOccurrences(text, oldCode).filter(
+              (idx) => !isAlreadyInsertedAt(text, idx, oldCode, newCode)
+            );
+            if (matches.length === 0) {
+              showToast("找不到可插入的定位點，操作已取消。", "error");
+              return;
+            }
+
+            if (replaceAllSingle) {
+              let result = "";
+              let lastPos = 0;
+              for (const idx of matches) {
+                const insertPos = idx + oldCode.length;
+                result += text.slice(lastPos, insertPos) + "\n" + newCode;
+                lastPos = insertPos;
+              }
+              result += text.slice(lastPos);
+              text = result;
+              firstHighlightStart = matches[0] + oldCode.length + 1;
+              firstHighlightEnd = firstHighlightStart + newCode.length;
+              executedCount = matches.length;
+            } else {
+              const insertPos = matches[0] + oldCode.length;
+              text = text.slice(0, insertPos) + "\n" + newCode + text.slice(insertPos);
+              firstHighlightStart = insertPos + 1;
+              firstHighlightEnd = firstHighlightStart + newCode.length;
+              executedCount = 1;
+            }
+          }
+
+          editor.value = text;
+          updateGutter();
+          updateUIState();
+          closeSpecialModal();
+          if (firstHighlightStart !== null) {
+            scrollToSelection(firstHighlightStart, firstHighlightEnd);
+          }
+          const actionLabel = item.mode === "insert" ? "特殊插入" : "特殊置換";
+          showToast(
+            replaceAllSingle ? `已完成${actionLabel}（共 ${executedCount} 處）` : `已完成${actionLabel}！`,
+            "success"
+          );
+          return;
+        }
+
+        // 多段批次依序套用
+        for (const item of items) {
+          if (item.status === "already_done") {
+            skippedCount++;
+            continue;
+          }
+
+          const { mode, oldCode, newCode } = item;
+          const matches = findAllOccurrences(text, oldCode);
+
+          if (mode === "replace") {
+            if (matches.length === 0) continue;
+            const idx = matches[0];
+            text = text.slice(0, idx) + newCode + text.slice(idx + oldCode.length);
+            if (firstHighlightStart === null) {
+              firstHighlightStart = idx;
+              firstHighlightEnd = idx + newCode.length;
+            }
+            executedCount++;
+          } else {
+            const pending = matches.filter((idx) => !isAlreadyInsertedAt(text, idx, oldCode, newCode));
+            if (pending.length === 0) {
+              skippedCount++;
+              continue;
+            }
+            const insertPos = pending[0] + oldCode.length;
+            text = text.slice(0, insertPos) + "\n" + newCode + text.slice(insertPos);
+            if (firstHighlightStart === null) {
+              firstHighlightStart = insertPos + 1;
+              firstHighlightEnd = firstHighlightStart + newCode.length;
+            }
+            executedCount++;
+          }
+        }
+
+        editor.value = text;
+        updateGutter();
+        updateUIState();
+        closeSpecialModal();
+        if (firstHighlightStart !== null) {
+          scrollToSelection(firstHighlightStart, firstHighlightEnd);
+        }
+        showToast(
+          `已完成完整特殊置換：執行 ${executedCount} 段` + (skippedCount > 0 ? `，略過 ${skippedCount} 段` : "") + "！",
+          "success"
+        );
+      }
+
+      // ============================
+      // 搜尋 / 置換邏輯
+      // ============================
+      function computeFindMatches() {
+        const query = normalizeEOL(findInput.value);
+        findMatches = [];
+        currentMatchIndex = -1;
+
+        if (!query) {
+          findCountLabel.textContent = "0 筆符合";
+          return;
+        }
+
+        const caseSensitive = chkCaseSensitive.checked;
+        const haystack = caseSensitive ? editor.value : editor.value.toLowerCase();
+        const needle = caseSensitive ? query : query.toLowerCase();
+
+        let pos = 0;
+        while (true) {
+          const idx = haystack.indexOf(needle, pos);
+          if (idx === -1) break;
+          findMatches.push({ start: idx, end: idx + query.length });
+          pos = idx + Math.max(1, query.length);
+        }
+
+        findCountLabel.textContent = `${findMatches.length} 筆符合`;
+      }
+
+      const debouncedComputeFind = debounce(computeFindMatches, 200);
+      const debouncedEditorHeavyUpdate = debounce(() => {
+        updateGutter();
+        if (findPanel.classList.contains("open")) computeFindMatches();
+      }, 120);
+
+      function jumpToMatch(direction) {
+        debouncedComputeFind.cancel();
+        computeFindMatches();
+        if (findMatches.length === 0) {
+          showToast("找不到符合的文字。", "warning");
+          return;
+        }
+        if (currentMatchIndex === -1) {
+          currentMatchIndex = direction > 0 ? 0 : findMatches.length - 1;
+        } else {
+          currentMatchIndex = (currentMatchIndex + direction + findMatches.length) % findMatches.length;
+        }
+        const m = findMatches[currentMatchIndex];
+        findCountLabel.textContent = `第 ${currentMatchIndex + 1} / ${findMatches.length} 筆`;
+        scrollToSelection(m.start, m.end);
+      }
+
+      function replaceCurrentMatch() {
+        const query = normalizeEOL(findInput.value);
+        if (!query) return;
+        const replacement = normalizeEOL(replaceInput.value);
+
+        const selStart = editor.selectionStart;
+        const selEnd = editor.selectionEnd;
+        const selected = editor.value.slice(selStart, selEnd);
+        const caseSensitive = chkCaseSensitive.checked;
+        const isSelectedMatch = caseSensitive
+          ? selected === query
+          : selected.toLowerCase() === query.toLowerCase();
+
+        if (!isSelectedMatch) {
+          jumpToMatch(1);
+          return;
+        }
+
+        pushUndoState();
+        editor.value = editor.value.slice(0, selStart) + replacement + editor.value.slice(selEnd);
+        updateGutter();
+        updateUIState();
+        scrollToSelection(selStart, selStart + replacement.length);
+        computeFindMatches();
+        showToast("已取代 1 筆。", "success");
+      }
+
+      function replaceAllMatches() {
+        debouncedComputeFind.cancel();
+        computeFindMatches();
+        if (findMatches.length === 0) {
+          showToast("找不到可取代的文字。", "warning");
+          return;
+        }
+
+        const replacement = normalizeEOL(replaceInput.value);
+        pushUndoState();
+
+        let result = "";
+        let lastEnd = 0;
+        for (const m of findMatches) {
+          result += editor.value.slice(lastEnd, m.start) + replacement;
+          lastEnd = m.end;
+        }
+        result += editor.value.slice(lastEnd);
+
+        const count = findMatches.length;
+        editor.value = result;
+        updateGutter();
+        updateUIState();
+        computeFindMatches();
+        showToast(`已全部取代，共 ${count} 筆。`, "success");
+      }
+
+      // ============================
+      // 事件綁定
+      // ============================
+      editor.addEventListener("input", () => {
+        updateCursorInfo();
+        updateUIState();
+        if (editor.value.length > LARGE_FILE_THRESHOLD) {
+          debouncedEditorHeavyUpdate();
+        } else {
+          updateGutter();
+          if (findPanel.classList.contains("open")) debouncedComputeFind();
+        }
+      });
+
+      editor.addEventListener("scroll", () => {
+        gutter.scrollTop = editor.scrollTop;
+      });
+
+      editor.addEventListener("click", updateCursorInfo);
+      editor.addEventListener("keyup", updateCursorInfo);
+
+      editor.addEventListener("keydown", (e) => {
+        if (e.key === "Tab") {
+          e.preventDefault();
+          pushUndoState();
+          const start = editor.selectionStart;
+          const end = editor.selectionEnd;
+          editor.value = editor.value.slice(0, start) + "  " + editor.value.slice(end);
+          editor.setSelectionRange(start + 2, start + 2);
+          updateGutter();
+          updateCursorInfo();
+          updateUIState();
+        }
+      });
+
+      // 全域快捷鍵
+      window.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          requestSave();
+        } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+          if (hasFileOpen) {
+            e.preventDefault();
+            findPanel.classList.add("open");
+            findInput.focus();
+            computeFindMatches();
+          }
+        } else if (e.key === "Escape") {
+          findPanel.classList.remove("open");
+          closeSpecialModal();
+          closeSplitModal();
+          closeBackupNoteModal();
+          confirmSaveBackdrop.classList.remove("open");
+        }
+      });
+
+      btnOpen.addEventListener("click", openFile);
+      btnSetBackupDir.addEventListener("click", selectBackupDirectory);
+      btnBackup.addEventListener("click", () => openBackupNoteModal(false));
+      btnSave.addEventListener("click", requestSave);
+      btnSplit.addEventListener("click", openSplitModal);
+
+      btnUndo.addEventListener("click", () => {
+        if (undoStack.length === 0) return;
+        const prev = undoStack.pop();
+        undoTotalChars -= prev.length;
+        editor.value = prev;
+        updateGutter();
+        updateCursorInfo();
+        updateUIState();
+        showToast("已復原上一步變更");
+      });
+
+      // 備份備註 Modal 事件
+      btnCloseBackupNote.addEventListener("click", closeBackupNoteModal);
+      btnCancelBackupNote.addEventListener("click", closeBackupNoteModal);
+      btnConfirmBackupNote.addEventListener("click", async () => {
+        const note = backupNoteInput.value;
+        const shouldSave = pendingSaveAfterBackup;
+        closeBackupNoteModal();
+        const ok = await backupOriginalFile(note);
+        if (ok && shouldSave) {
+          await executeSave();
+        }
+      });
+      backupNoteInput.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          btnConfirmBackupNote.click();
+        }
+      });
+
+      // 拆檔 Modal 事件
+      btnCloseSplit.addEventListener("click", closeSplitModal);
+      btnCancelSplit.addEventListener("click", closeSplitModal);
+      splitLinesInput.addEventListener("input", updateSplitPreview);
+      presetButtons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          splitLinesInput.value = btn.dataset.lines;
+          updateSplitPreview();
+        });
+      });
+      btnConfirmSplit.addEventListener("click", executeSplitFile);
+
+      // 特殊置換事件（含防抖延遲）
+      btnSpecialReplace.addEventListener("click", openSpecialModal);
+      btnCloseSpecial.addEventListener("click", closeSpecialModal);
+      btnCancelSpecial.addEventListener("click", closeSpecialModal);
+      specialInput.addEventListener("input", () => {
+        parsedBatch = null;
+        btnApplySpecial.disabled = true;
+        btnApplySpecialAll.style.display = "none";
+        if (!specialInput.value.trim()) {
+          debouncedValidateSpecial.cancel();
+          specialStatus.className = "match-status";
+          specialStatus.textContent = "請貼上特殊置換內容以自動檢查比對結果。";
+          return;
+        }
+        specialStatus.className = "match-status";
+        specialStatus.textContent = "⏳ 正在比對檢查中...";
+        debouncedValidateSpecial();
+      });
+      btnClearSpecial.addEventListener("click", () => {
+        debouncedValidateSpecial.cancel();
+        specialInput.value = "";
+        validateSpecialInput();
+        specialInput.focus();
+      });
+      btnPasteClipboard.addEventListener("click", async () => {
+        try {
+          const text = await navigator.clipboard.readText();
+          debouncedValidateSpecial.cancel();
+          specialInput.value = text;
+          validateSpecialInput();
+        } catch {
+          showToast("瀏覽器未授權直接讀取剪貼簿，請直接在下方框內按 Ctrl+V 貼上。", "warning");
+          specialInput.focus();
+        }
+      });
+      btnApplySpecial.addEventListener("click", () => applySpecialBatch(false));
+      btnApplySpecialAll.addEventListener("click", () => applySpecialBatch(true));
+
+      // 未備份提醒事件
+      btnConfirmCancel.addEventListener("click", () => confirmSaveBackdrop.classList.remove("open"));
+      btnForceSave.addEventListener("click", executeSave);
+      btnBackupThenSave.addEventListener("click", () => {
+        confirmSaveBackdrop.classList.remove("open");
+        openBackupNoteModal(true);
+      });
+
+      // 搜尋面板事件（含防抖延遲）
+      btnFindReplace.addEventListener("click", () => {
+        findPanel.classList.toggle("open");
+        if (findPanel.classList.contains("open")) {
+          findInput.focus();
+          computeFindMatches();
+        }
+      });
+      btnCloseFind.addEventListener("click", () => findPanel.classList.remove("open"));
+      findInput.addEventListener("input", () => {
+        if (!findInput.value) {
+          debouncedComputeFind.cancel();
+          computeFindMatches();
+        } else {
+          findCountLabel.textContent = "搜尋中...";
+          debouncedComputeFind();
+        }
+      });
+      chkCaseSensitive.addEventListener("change", () => {
+        debouncedComputeFind.cancel();
+        computeFindMatches();
+      });
+      btnFindPrev.addEventListener("click", () => jumpToMatch(-1));
+      btnFindNext.addEventListener("click", () => jumpToMatch(1));
+      btnReplaceOne.addEventListener("click", replaceCurrentMatch);
+      btnReplaceAll.addEventListener("click", replaceAllMatches);
+
+      // ============================
+      // 初始化
+      // ============================
+      async function init() {
+        if (!supportsFS) {
+          badgeMode.style.display = "inline-block";
+          badgeMode.classList.add("fallback");
+          badgeMode.textContent = "相容下載模式";
+        } else {
+          const cachedDir = await loadBackupDirFromCache();
+          if (cachedDir) {
+            backupDirHandle = cachedDir;
+          }
+        }
+        updateGutter();
+        updateUIState();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
