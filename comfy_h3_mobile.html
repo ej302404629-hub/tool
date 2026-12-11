@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ComfyUI H3 R2V Mobile Controller</title>
+  <style>
+    :root {
+      --bg-main: #16171a;
+      --bg-panel: #202226;
+      --bg-input: #121316;
+      --border: #32353d;
+      --border-focus: #e88c24;
+      --accent: #e88c24;
+      --accent-hover: #f59e0b;
+      --text-main: #e6e8ec;
+      --text-dim: #9499a6;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #3b82f6;
+      --radius: 8px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(22, 23, 26, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.3px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #525763;
+      box-shadow: 0 0 0 2px rgba(255,255,255,0.06);
+      flex-shrink: 0;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+    .status-dot.online { background: var(--green); box-shadow: 0 0 8px rgba(34,197,94,0.6); }
+    .status-dot.error { background: var(--red); box-shadow: 0 0 8px rgba(239,68,68,0.6); }
+    .status-dot.busy { background: var(--accent); box-shadow: 0 0 8px rgba(232,140,36,0.7); }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Container & Panels */
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Form Controls */
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    input[type="url"],
+    input[type="number"],
+    textarea,
+    select {
+      width: 100%;
+      background: var(--bg-input);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 16px; /* Prevent iOS auto-zoom */
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus, textarea:focus, select:focus {
+      border-color: var(--border-focus);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 110px;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 13px !important;
+    }
+
+    .field-group {
+      margin-bottom: 12px;
+    }
+    .field-group:last-child { margin-bottom: 0; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr 1fr;
+      gap: 8px;
+    }
+
+    /* Buttons */
+    button, .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #2a2d34;
+      color: var(--text-main);
+      border-radius: 6px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    button:active, .btn:active { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111;
+      font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-sm {
+      padding: 6px 10px;
+      font-size: 12px;
+    }
+
+    .btn-block {
+      width: 100%;
+      padding: 13px 16px;
+      font-size: 15px;
+    }
+
+    /* Reference Upload Cards */
+    .ref-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ref-card {
+      background: var(--bg-input);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .ref-card.has-file {
+      border-style: solid;
+      border-color: rgba(232, 140, 36, 0.5);
+    }
+
+    .ref-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 6px;
+      background: #1d1f24;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-dim);
+      font-size: 11px;
+      text-align: center;
+    }
+
+    .ref-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .ref-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .ref-title {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .node-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: #272a32;
+      color: var(--accent);
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+
+    .ref-filename {
+      font-size: 12px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+
+    .ref-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Reference Slot Config Row */
+    .slot-config-row {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+
+    /* Seed Bar */
+    .seed-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      color: var(--text-main);
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .checkbox-label input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent);
+    }
+
+    /* Progress & Status */
+    .status-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+    }
+
+    .status-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: #262931;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #fbbf24);
+      transition: width 0.25s ease;
+    }
+
+    .progress-fill.indeterminate {
+      width: 35% !important;
+      animation: slide 1.3s infinite ease-in-out;
+    }
+
+    @keyframes slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(300%); }
+    }
+
+    .prompt-id-bar {
+      margin-top: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      gap: 8px;
+    }
+
+    /* Video Preview */
+    .video-wrap {
+      background: #0b0c0e;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    video {
+      width: 100%;
+      max-height: 62vh;
+      display: block;
+      background: #000;
+    }
+
+    /* Node Scanner List */
+    .scanner-list {
+      max-height: 240px;
+      overflow-y: auto;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .scanner-item {
+      padding: 6px 8px;
+      border-bottom: 1px solid #22242a;
+    }
+    .scanner-item:last-child { border-bottom: none; }
+    .scanner-item strong { color: var(--accent); }
+    .scanner-keys { color: var(--text-dim); font-size: 11px; margin-top: 2px; word-break: break-all; }
+
+    /* History & Console */
+    .history-item {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 9px 10px;
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .history-text {
+      min-width: 0;
+      flex: 1;
+    }
+    .history-prompt {
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .console-log {
+      background: #0d0e11;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: #a1a8b8;
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 14px 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span id="statusDot" class="status-dot" title="連線狀態"></span>
+    <span>H3 R2V Controller</span>
+  </div>
+  <div class="header-actions">
+    <button id="btnTestConn" class="btn-sm" type="button">測試連線</button>
+    <button id="btnToggleSettings" class="btn-sm" type="button">⚙ 設定</button>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ==================== 設定面板（可收合） ==================== -->
+  <section id="settingsPanel" class="panel">
+    <div class="panel-header">
+      <div class="panel-title">⚙ ComfyUI 連線與 H3 R2V 節點設定</div>
+      <button id="btnCloseSettings" class="btn-sm" type="button">收合</button>
+    </div>
+
+    <div class="field-group">
+      <label for="cfgBaseUrl">ComfyUI 伺服器網址（Tailscale IP 或區網 IP）</label>
+      <input id="cfgBaseUrl" class="mono" type="url" placeholder="http://100.x.y.z:8188" />
+      <div class="hint">電腦啟動 ComfyUI 時需加上 --listen 0.0.0.0 --enable-cors-header</div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="field-group">
+      <label>H3 R2V API Workflow JSON 模板（由 ComfyUI Export API 匯出）</label>
+      <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+        <button id="btnUploadJson" class="btn-sm" type="button">📂 匯入 API JSON 檔</button>
+        <button id="btnScanNodes" class="btn-sm" type="button">🔍 掃描節點 ID</button>
+        <input id="fileJsonInput" type="file" accept=".json,application/json" class="hidden" />
+      </div>
+      <textarea id="cfgWorkflowJson" class="mono" rows="4" placeholder='貼上 Export (API) 的 JSON 內容，或點擊上方按鈕匯入 .json 檔案...'></textarea>
+      <div id="workflowStatus" class="hint">尚未載入 Workflow JSON</div>
+      <div id="nodeScannerBox" class="scanner-list hidden"></div>
+    </div>
+
+    <hr class="divider" />
+
+    <div class="panel-title" style="margin-bottom:10px;">🧩 H3 R2V 節點 ID 對應區</div>
+
+    <!-- 正向提示詞節點 -->
+    <div class="grid-2 field-group">
+      <div>
+        <label for="cfgPromptNodeId">正向提示詞 節點 ID</label>
+        <input id="cfgPromptNodeId" class="mono" type="text" placeholder="例如: 6" />
+      </div>
+      <div>
+        <label for="cfgPromptField">欄位名稱 (inputs key)</label>
+        <input id="cfgPromptField" class="mono" type="text" placeholder="text / prompt" value="text" />
+      </div>
+    </div>
+
+    <!-- 負向提示詞節點（選填） -->
+    <div class="grid-2 field-group">
+      <div>
+        <label for="cfgNegNodeId">負向提示詞 節點 ID（選填）</label>
+        <input id="cfgNegNodeId" class="mono" type="text" placeholder="留空則不修改" />
+      </div>
+      <div>
+        <label for="cfgNegField">欄位名稱</label>
+        <input id="cfgNegField" class="mono" type="text" placeholder="text" value="text" />
+      </div>
+    </div>
+
+    <!-- Seed 與 輸出影片節點 -->
+    <div class="grid-2 field-group">
+      <div>
+        <label for="cfgSeedNodeId">Seed 節點 ID（選填）</label>
+        <input id="cfgSeedNodeId" class="mono" type="text" placeholder="例如: 3" />
+      </div>
+      <div>
+        <label for="cfgSeedField">Seed 欄位名稱</label>
+        <input id="cfgSeedField" class="mono" type="text" placeholder="seed / noise_seed" value="seed" />
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label for="cfgOutputNodeId">輸出影片 節點 ID（選填，留空會自動偵測影片輸出）</label>
+      <input id="cfgOutputNodeId" class="mono" type="text" placeholder="留空自動抓取 SaveVideo / VHS_VideoCombine 輸出" />
+    </div>
+
+    <hr class="divider" />
+
+    <!-- Reference 槽位動態設定 -->
+    <div class="panel-header" style="margin-bottom:8px;">
+      <label style="margin:0; color:var(--text-main);">🖼 Reference 參考圖節點槽位</label>
+      <button id="btnAddRefSlot" class="btn-sm" type="button">+ 新增參考槽位</button>
+    </div>
+    <div id="refSlotsConfigContainer"></div>
+
+    <div style="margin-top:14px;">
+      <button id="btnSaveSettings" class="btn-primary btn-block" type="button">💾 儲存所有設定</button>
+    </div>
+  </section>
+
+  <!-- ==================== 1. Reference 上傳區 ==================== -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">🖼 Reference 參考圖上傳</div>
+      <span style="font-size:11px; color:var(--text-dim);">未選圖將沿用原節點設定</span>
+    </div>
+    <div id="refUploadList" class="ref-list"></div>
+  </section>
+
+  <!-- ==================== 2. 提示詞與送出區 ==================== -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">✍ 影片提示詞 (Prompt)</div>
+      <button id="btnClearPrompt" class="btn-sm" type="button">清空</button>
+    </div>
+
+    <div class="field-group">
+      <textarea id="inputPrompt" placeholder="輸入要傳給 H3 R2V 的動作、鏡頭與場景描述..."></textarea>
+    </div>
+
+    <div id="negPromptWrapper" class="field-group hidden">
+      <label for="inputNegPrompt">負向提示詞 (Negative Prompt)</label>
+      <textarea id="inputNegPrompt" style="min-height:64px;" placeholder="輸入負向提示詞（留空則沿用模板預設）..."></textarea>
+    </div>
+
+    <div class="field-group seed-row">
+      <label class="checkbox-label">
+        <input id="chkRandomSeed" type="checkbox" checked />
+        隨機 Seed
+      </label>
+      <input id="inputSeed" class="mono" type="number" placeholder="固定 Seed 數字" disabled />
+    </div>
+
+    <div style="display:flex; gap:8px; margin-top:12px;">
+      <button id="btnGenerate" class="btn-primary btn-block" type="button" style="flex:1;">🚀 上傳並生成影片</button>
+      <button id="btnInterrupt" class="btn-danger" type="button" title="中斷目前 ComfyUI 算圖">⏹ 中斷</button>
+    </div>
+  </section>
+
+  <!-- ==================== 3. 算圖進度監控 ==================== -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">⚡ 任務狀態與進度</div>
+      <button id="btnManualCheck" class="btn-sm" type="button">🔄 重查結果</button>
+    </div>
+
+    <div class="status-box">
+      <div class="status-top">
+        <span id="statusText">待機中</span>
+        <span id="progressPercent" class="mono">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill"></div>
+      </div>
+      <div class="prompt-id-bar">
+        <span id="activePromptIdText">Prompt ID: -</span>
+        <span id="activeNodeText"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 4. 影片預覽與下載 ==================== -->
+  <section id="outputPanel" class="panel hidden">
+    <div class="panel-header">
+      <div class="panel-title">🎬 生成結果預覽</div>
+      <span id="outputFilenameLabel" class="mono" style="font-size:11px; color:var(--text-dim);"></span>
+    </div>
+
+    <div class="video-wrap">
+      <video id="outputVideo" controls playsinline loop autoplay muted></video>
+    </div>
+
+    <div class="grid-2">
+      <button id="btnDownloadVideo" class="btn-primary" type="button">⬇ 下載影片</button>
+      <a id="btnOpenDirect" class="btn" href="#" target="_blank" rel="noopener">↗ 瀏覽器另開</a>
+    </div>
+  </section>
+
+  <!-- ==================== 5. 近期任務紀錄 ==================== -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">🕘 近期任務紀錄</div>
+      <button id="btnClearHistory" class="btn-sm" type="button">清除紀錄</button>
+    </div>
+    <div id="historyList">
+      <div class="hint">尚無生成紀錄</div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. 除錯日誌 ==================== -->
+  <section class="panel">
+    <div class="panel-header">
+      <div class="panel-title">📟 系統日誌 (Log)</div>
+      <button id="btnClearLog" class="btn-sm" type="button">清除</button>
+    </div>
+    <div id="consoleLog" class="console-log">系統初始化完成。請先於上方「⚙ 設定」填入 ComfyUI 網址、API JSON 與節點 ID。</div>
+  </section>
+
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // ==================== 常數與儲存鍵 ====================
+  const STORAGE_KEYS = {
+    CONFIG: 'comfy_h3_config_v1',
+    WORKFLOW: 'comfy_h3_workflow_v1',
+    ACTIVE_JOB: 'comfy_h3_active_job_v1',
+    HISTORY: 'comfy_h3_history_v1'
+  };
+
+  const DEFAULT_CONFIG = {
+    baseUrl: 'http://100.x.y.z:8188',
+    promptNodeId: '',
+    promptField: 'text',
+    negNodeId: '',
+    negField: 'text',
+    seedNodeId: '',
+    seedField: 'seed',
+    outputNodeId: '',
+    refSlots: [
+      { id: 'ref_1', label: 'Reference 1 (主參考圖)', nodeId: '', fieldName: 'image' }
+    ]
+  };
+
+  // ==================== 執行期狀態 ====================
+  let config = loadJsonStorage(STORAGE_KEYS.CONFIG, DEFAULT_CONFIG);
+  let workflowTemplate = loadJsonStorage(STORAGE_KEYS.WORKFLOW, null);
+  let activeJob = loadJsonStorage(STORAGE_KEYS.ACTIVE_JOB, null);
+  let jobHistory = loadJsonStorage(STORAGE_KEYS.HISTORY, []);
+
+  // 暫存使用者於本次開啟時選擇的圖片 File 物件 { [slotId]: { file, previewUrl } }
+  const selectedRefFiles = {};
+
+  const clientId = 'h3_mobile_' + Math.random().toString(36).substring(2, 10);
+  let ws = null;
+  let pollTimer = null;
+  let currentVideoMeta = null; // { url, filename }
+
+  // ==================== DOM 參照 ====================
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    statusDot: $('statusDot'),
+    btnTestConn: $('btnTestConn'),
+    btnToggleSettings: $('btnToggleSettings'),
+    btnCloseSettings: $('btnCloseSettings'),
+    settingsPanel: $('settingsPanel'),
+
+    cfgBaseUrl: $('cfgBaseUrl'),
+    cfgWorkflowJson: $('cfgWorkflowJson'),
+    btnUploadJson: $('btnUploadJson'),
+    fileJsonInput: $('fileJsonInput'),
+    btnScanNodes: $('btnScanNodes'),
+    workflowStatus: $('workflowStatus'),
+    nodeScannerBox: $('nodeScannerBox'),
+
+    cfgPromptNodeId: $('cfgPromptNodeId'),
+    cfgPromptField: $('cfgPromptField'),
+    cfgNegNodeId: $('cfgNegNodeId'),
+    cfgNegField: $('cfgNegField'),
+    cfgSeedNodeId: $('cfgSeedNodeId'),
+    cfgSeedField: $('cfgSeedField'),
+    cfgOutputNodeId: $('cfgOutputNodeId'),
+
+    btnAddRefSlot: $('btnAddRefSlot'),
+    refSlotsConfigContainer: $('refSlotsConfigContainer'),
+    btnSaveSettings: $('btnSaveSettings'),
+
+    refUploadList: $('refUploadList'),
+    inputPrompt: $('inputPrompt'),
+    negPromptWrapper: $('negPromptWrapper'),
+    inputNegPrompt: $('inputNegPrompt'),
+    btnClearPrompt: $('btnClearPrompt'),
+    chkRandomSeed: $('chkRandomSeed'),
+    inputSeed: $('inputSeed'),
+    btnGenerate: $('btnGenerate'),
+    btnInterrupt: $('btnInterrupt'),
+
+    btnManualCheck: $('btnManualCheck'),
+    statusText: $('statusText'),
+    progressPercent: $('progressPercent'),
+    progressFill: $('progressFill'),
+    activePromptIdText: $('activePromptIdText'),
+    activeNodeText: $('activeNodeText'),
+
+    outputPanel: $('outputPanel'),
+    outputFilenameLabel: $('outputFilenameLabel'),
+    outputVideo: $('outputVideo'),
+    btnDownloadVideo: $('btnDownloadVideo'),
+    btnOpenDirect: $('btnOpenDirect'),
+
+    historyList: $('historyList'),
+    btnClearHistory: $('btnClearHistory'),
+    consoleLog: $('consoleLog'),
+    btnClearLog: $('btnClearLog')
+  };
+
+  // ==================== 工具函式 ====================
+  function loadJsonStorage(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return structuredCloneFallback(fallback);
+      return JSON.parse(raw);
+    } catch {
+      return structuredCloneFallback(fallback);
+    }
+  }
+
+  function structuredCloneFallback(obj) {
+    return obj === null || obj === undefined ? obj : JSON.parse(JSON.stringify(obj));
+  }
+
+  function saveJsonStorage(key, data) {
+    try {
+      if (data === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      log(`無法寫入瀏覽器儲存空間: ${e.message}`, 'ERROR');
+    }
+  }
+
+  function getBaseUrl() {
+    return (config.baseUrl || '').trim().replace(/\/+$/, '');
+  }
+
+  function log(msg, level = 'INFO') {
+    const now = new Date().toTimeString().slice(0, 8);
+    const line = `[${now}] [${level}] ${msg}`;
+    el.consoleLog.textContent += '\n' + line;
+    el.consoleLog.scrollTop = el.consoleLog.scrollHeight;
+  }
+
+  function setDot(state) {
+    el.statusDot.className = 'status-dot ' + (state || '');
+  }
+
+  function setProgress(text, percent = null, indeterminate = false) {
+    el.statusText.textContent = text;
+    if (indeterminate) {
+      el.progressFill.classList.add('indeterminate');
+      el.progressPercent.textContent = '...';
+    } else {
+      el.progressFill.classList.remove('indeterminate');
+      const p = Math.max(0, Math.min(100, Math.round(percent ?? 0)));
+      el.progressFill.style.width = p + '%';
+      el.progressPercent.textContent = p + '%';
+    }
+  }
+
+  // ==================== UI 渲染：設定面板 ====================
+  function populateSettingsUI() {
+    el.cfgBaseUrl.value = config.baseUrl || '';
+    el.cfgPromptNodeId.value = config.promptNodeId || '';
+    el.cfgPromptField.value = config.promptField || 'text';
+    el.cfgNegNodeId.value = config.negNodeId || '';
+    el.cfgNegField.value = config.negField || 'text';
+    el.cfgSeedNodeId.value = config.seedNodeId || '';
+    el.cfgSeedField.value = config.seedField || 'seed';
+    el.cfgOutputNodeId.value = config.outputNodeId || '';
+
+    if (workflowTemplate) {
+      el.cfgWorkflowJson.value = JSON.stringify(workflowTemplate, null, 2);
+      const count = Object.keys(workflowTemplate).length;
+      el.workflowStatus.textContent = `已載入 API JSON（共 ${count} 個節點）`;
+    } else {
+      el.cfgWorkflowJson.value = '';
+      el.workflowStatus.textContent = '尚未載入 Workflow JSON';
+    }
+
+    renderRefSlotConfigs();
+    el.negPromptWrapper.classList.toggle('hidden', !config.negNodeId);
+  }
+
+  function renderRefSlotConfigs() {
+    el.refSlotsConfigContainer.innerHTML = '';
+    if (!Array.isArray(config.refSlots) || config.refSlots.length === 0) {
+      config.refSlots = [{ id: 'ref_1', label: 'Reference 1', nodeId: '', fieldName: 'image' }];
+    }
+
+    config.refSlots.forEach((slot, idx) => {
+      const row = document.createElement('div');
+      row.className = 'slot-config-row';
+      row.innerHTML = `
+        <div class="grid-3" style="margin-bottom:8px;">
+          <div>
+            <label>槽位顯示名稱</label>
+            <input type="text" class="slot-label" data-idx="${idx}" value="${escapeHtml(slot.label)}" placeholder="例如: 角色圖" />
+          </div>
+          <div>
+            <label>節點 ID</label>
+            <input type="text" class="mono slot-node" data-idx="${idx}" value="${escapeHtml(slot.nodeId)}" placeholder="例: 12" />
+          </div>
+          <div>
+            <label>欄位名</label>
+            <input type="text" class="mono slot-field" data-idx="${idx}" value="${escapeHtml(slot.fieldName || 'image')}" placeholder="image" />
+          </div>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn-sm btn-danger btn-del-slot" data-idx="${idx}">刪除此槽位</button>
+        </div>
+      `;
+      el.refSlotsConfigContainer.appendChild(row);
+    });
+
+    el.refSlotsConfigContainer.querySelectorAll('.btn-del-slot').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.dataset.idx);
+        syncRefSlotInputsToMemory();
+        if (config.refSlots.length <= 1) {
+          alert('至少保留一個 Reference 槽位（不需使用時留空即可）。');
+          return;
+        }
+        config.refSlots.splice(idx, 1);
+        renderRefSlotConfigs();
+      });
+    });
+  }
+
+  function syncRefSlotInputsToMemory() {
+    const labels = el.refSlotsConfigContainer.querySelectorAll('.slot-label');
+    const nodes = el.refSlotsConfigContainer.querySelectorAll('.slot-node');
+    const fields = el.refSlotsConfigContainer.querySelectorAll('.slot-field');
+    config.refSlots = Array.from(labels).map((_, i) => ({
+      id: config.refSlots[i]?.id || ('ref_' + Date.now() + '_' + i),
+      label: labels[i].value.trim() || `Reference ${i + 1}`,
+      nodeId: nodes[i].value.trim(),
+      fieldName: fields[i].value.trim() || 'image'
+    }));
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, m => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[m]));
+  }
+
+  // ==================== UI 渲染：Reference 上傳區 ====================
+  function renderRefUploadCards() {
+    el.refUploadList.innerHTML = '';
+    (config.refSlots || []).forEach(slot => {
+      const selected = selectedRefFiles[slot.id];
+      const card = document.createElement('div');
+      card.className = 'ref-card' + (selected ? ' has-file' : '');
+
+      const nodeTag = slot.nodeId
+        ? `<span class="node-badge">ID:${escapeHtml(slot.nodeId)}.${escapeHtml(slot.fieldName)}</span>`
+        : `<span class="node-badge" style="color:var(--red);">未設節點ID</span>`;
+
+      card.innerHTML = `
+        <div class="ref-thumb">
+          ${selected ? `<img src="${selected.previewUrl}" alt="preview" />` : '無預覽'}
+        </div>
+        <div class="ref-info">
+          <div class="ref-title">${escapeHtml(slot.label)} ${nodeTag}</div>
+          <div class="ref-filename">${selected ? escapeHtml(selected.file.name) : '尚未選擇圖片'}</div>
+          <div class="ref-actions">
+            <button type="button" class="btn-sm btn-pick-ref">📷 選擇圖片</button>
+            ${selected ? `<button type="button" class="btn-sm btn-clear-ref">清除</button>` : ''}
+            <input type="file" accept="image/*" class="hidden file-ref-input" />
+          </div>
+        </div>
+      `;
+
+      const fileInput = card.querySelector('.file-ref-input');
+      card.querySelector('.btn-pick-ref').addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (selectedRefFiles[slot.id]?.previewUrl) {
+          URL.revokeObjectURL(selectedRefFiles[slot.id].previewUrl);
+        }
+        selectedRefFiles[slot.id] = {
+          file,
+          previewUrl: URL.createObjectURL(file)
+        };
+        log(`已選擇參考圖 [${slot.label}]: ${file.name} (${Math.round(file.size / 1024)} KB)`);
+        renderRefUploadCards();
+      });
+
+      const clearBtn = card.querySelector('.btn-clear-ref');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          if (selectedRefFiles[slot.id]?.previewUrl) {
+            URL.revokeObjectURL(selectedRefFiles[slot.id].previewUrl);
+          }
+          delete selectedRefFiles[slot.id];
+          renderRefUploadCards();
+        });
+      }
+
+      el.refUploadList.appendChild(card);
+    });
+  }
+
+  // ==================== 節點自動掃描器 ====================
+  function scanWorkflowNodes() {
+    let parsed;
+    try {
+      parsed = JSON.parse(el.cfgWorkflowJson.value.trim());
+    } catch (e) {
+      alert('JSON 格式錯誤，請確認貼上的是 ComfyUI「Export (API)」匯出的檔案。');
+      return;
+    }
+
+    const entries = Object.entries(parsed);
+    if (!entries.length) {
+      alert('JSON 內找不到節點資料。');
+      return;
+    }
+
+    el.nodeScannerBox.innerHTML = entries.map(([id, node]) => {
+      const title = node?._meta?.title ? ` (${escapeHtml(node._meta.title)})` : '';
+      const cls = escapeHtml(node?.class_type || 'Unknown');
+      const inputKeys = node?.inputs ? Object.keys(node.inputs).join(', ') : '-';
+      return `
+        <div class="scanner-item">
+          <div><strong>ID: ${escapeHtml(id)}</strong> — ${cls}${title}</div>
+          <div class="scanner-keys">inputs: ${escapeHtml(inputKeys)}</div>
+        </div>
+      `;
+    }).join('');
+    el.nodeScannerBox.classList.remove('hidden');
+    log(`掃描完成：共列出 ${entries.length} 個節點。`);
+  }
+
+  // ==================== ComfyUI API 連線與呼叫 ====================
+  async function testConnection() {
+    const baseUrl = getBaseUrl();
+    if (!baseUrl) {
+      alert('請先在設定中輸入 ComfyUI 網址。');
+      return false;
+    }
+    log(`測試連線至 ${baseUrl}/system_stats ...`);
+    try {
+      const res = await fetch(`${baseUrl}/system_stats`, { method: 'GET' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const gpu = data?.devices?.[0]?.name || '已連線';
+      setDot('online');
+      log(`連線成功！GPU: ${gpu}`);
+      return true;
+    } catch (e) {
+      setDot('error');
+      log(`連線失敗：${e.message}（請檢查 Tailscale、--listen 0.0.0.0 與 --enable-cors-header）`, 'ERROR');
+      return false;
+    }
+  }
+
+  async function uploadReferenceImage(file) {
+    const baseUrl = getBaseUrl();
+    const formData = new FormData();
+    formData.append('image', file);
+    formData.append('type', 'input');
+    formData.append('overwrite', 'true');
+
+    const res = await fetch(`${baseUrl}/upload/image`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(`圖片上傳失敗 (HTTP ${res.status}): ${errText}`);
+    }
+
+    const data = await res.json();
+    // 若有子資料夾則組合成 subfolder/name
+    return data.subfolder ? `${data.subfolder}/${data.name}` : data.name;
+  }
+
+  async function submitGeneration() {
+    const baseUrl = getBaseUrl();
+    if (!baseUrl) {
+      alert('請先設定 ComfyUI 網址。');
+      el.settingsPanel.classList.remove('hidden');
+      return;
+    }
+    if (!workflowTemplate) {
+      alert('請先於設定中載入 H3 R2V 的 API Workflow JSON。');
+      el.settingsPanel.classList.remove('hidden');
+      return;
+    }
+
+    const promptText = el.inputPrompt.value.trim();
+    if (!promptText) {
+      alert('請輸入影片提示詞。');
+      return;
+    }
+
+    // 複製一份乾淨的 Workflow
+    const payloadWorkflow = structuredCloneFallback(workflowTemplate);
+
+    // 驗證並注入正向提示詞
+    if (!config.promptNodeId) {
+      alert('請先設定「正向提示詞 節點 ID」。');
+      el.settingsPanel.classList.remove('hidden');
+      return;
+    }
+    if (!payloadWorkflow[config.promptNodeId]?.inputs) {
+      alert(`在 JSON 中找不到正向提示詞節點 ID: ${config.promptNodeId}`);
+      return;
+    }
+    payloadWorkflow[config.promptNodeId].inputs[config.promptField || 'text'] = promptText;
+
+    // 選填：負向提示詞
+    const negText = el.inputNegPrompt.value.trim();
+    if (config.negNodeId && negText) {
+      if (payloadWorkflow[config.negNodeId]?.inputs) {
+        payloadWorkflow[config.negNodeId].inputs[config.negField || 'text'] = negText;
+      } else {
+        log(`警告：找不到負向提示詞節點 ID ${config.negNodeId}，已略過。`, 'WARN');
+      }
+    }
+
+    // 選填：Seed
+    if (config.seedNodeId && payloadWorkflow[config.seedNodeId]?.inputs) {
+      let seedVal;
+      if (el.chkRandomSeed.checked) {
+        seedVal = Math.floor(Math.random() * 4294967295);
+        el.inputSeed.value = seedVal;
+      } else {
+        seedVal = parseInt(el.inputSeed.value, 10);
+        if (Number.isNaN(seedVal)) seedVal = Math.floor(Math.random() * 4294967295);
+      }
+      payloadWorkflow[config.seedNodeId].inputs[config.seedField || 'seed'] = seedVal;
+      log(`設定節點 ${config.seedNodeId}.${config.seedField || 'seed'} = ${seedVal}`);
+    }
+
+    el.btnGenerate.disabled = true;
+    setDot('busy');
+
+    try {
+      // 1. 依序上傳已選擇的 Reference 圖片
+      for (const slot of (config.refSlots || [])) {
+        const picked = selectedRefFiles[slot.id];
+        if (!picked) continue;
+
+        if (!slot.nodeId) {
+          throw new Error(`參考槽位「${slot.label}」尚未填寫節點 ID`);
+        }
+        if (!payloadWorkflow[slot.nodeId]?.inputs) {
+          throw new Error(`在 JSON 中找不到參考圖節點 ID: ${slot.nodeId}`);
+        }
+
+        setProgress(`正在上傳參考圖：${slot.label}...`, null, true);
+        log(`上傳參考圖 [${slot.label}] -> ${baseUrl}/upload/image`);
+        const serverFilename = await uploadReferenceImage(picked.file);
+        payloadWorkflow[slot.nodeId].inputs[slot.fieldName || 'image'] = serverFilename;
+        log(`上傳成功！節點 ${slot.nodeId}.${slot.fieldName || 'image'} = "${serverFilename}"`);
+      }
+
+      // 2. 先建立 WebSocket 監聽進度
+      connectWebSocket();
+
+      // 3. 送出 /prompt 任務
+      setProgress('正在送出任務至 ComfyUI 佇列...', null, true);
+      const res = await fetch(`${baseUrl}/prompt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: payloadWorkflow,
+          client_id: clientId
+        })
+      });
+
+      const resData = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(`送出失敗 (HTTP ${res.status}): ${JSON.stringify(resData)}`);
+      }
+      if (resData.node_errors && Object.keys(resData.node_errors).length > 0) {
+        throw new Error(`節點驗證錯誤: ${JSON.stringify(resData.node_errors)}`);
+      }
+
+      const promptId = resData.prompt_id;
+      activeJob = {
+        promptId,
+        promptText,
+        createdAt: new Date().toISOString()
+      };
+      saveJsonStorage(STORAGE_KEYS.ACTIVE_JOB, activeJob);
+
+      el.activePromptIdText.textContent = `Prompt ID: ${promptId}`;
+      el.activeNodeText.textContent = '已排入佇列';
+      setProgress('任務已送出，等待算圖中...', 5, true);
+      log(`任務已排隊！Prompt ID: ${promptId}`);
+
+      // 啟動輪詢備援（防止手機鎖屏導致 WebSocket 中斷）
+      startPollingHistory(promptId);
+
+    } catch (e) {
+      setDot('error');
+      setProgress(`發生錯誤：${e.message}`, 0, false);
+      log(e.message, 'ERROR');
+      alert(e.message);
+    } finally {
+      el.btnGenerate.disabled = false;
+    }
+  }
+
+  async function interruptExecution() {
+    const baseUrl = getBaseUrl();
+    if (!baseUrl) return;
+    try {
+      await fetch(`${baseUrl}/interrupt`, { method: 'POST' });
+      log('已送出中斷算圖指令 (/interrupt)。');
+      setProgress('已送出中斷請求', 0, false);
+    } catch (e) {
+      log(`中斷請求失敗: ${e.message}`, 'ERROR');
+    }
+  }
+
+  // ==================== WebSocket 即時進度 ====================
+  function connectWebSocket() {
+    const baseUrl = getBaseUrl();
+    if (!baseUrl) return;
+
+    const wsUrl = baseUrl.replace(/^http/i, 'ws') + `/ws?clientId=${encodeURIComponent(clientId)}`;
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+      return;
+    }
+
+    try {
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        setDot(activeJob ? 'busy' : 'online');
+        log('WebSocket 進度通道已連線。');
+      };
+
+      ws.onmessage = (event) => {
+        if (typeof event.data !== 'string') return; // 略過二進位預覽圖封包
+        let msg;
+        try { msg = JSON.parse(event.data); } catch { return; }
+
+        if (!activeJob) return;
+
+        if (msg.type === 'progress' && msg.data) {
+          const { value, max } = msg.data;
+          if (max > 0) {
+            const pct = (value / max) * 100;
+            setProgress(`算圖中 (${value} / ${max})`, pct, false);
+          }
+        } else if (msg.type === 'executing' && msg.data) {
+          const { node, prompt_id } = msg.data;
+          if (prompt_id && prompt_id !== activeJob.promptId) return;
+          if (node === null) {
+            el.activeNodeText.textContent = '算圖完成，擷取影片中...';
+            checkHistoryOnce(activeJob.promptId);
+          } else {
+            const nodeTitle = workflowTemplate?.[node]?._meta?.title || workflowTemplate?.[node]?.class_type || '';
+            el.activeNodeText.textContent = `執行節點 ${node} ${nodeTitle}`;
+            setProgress(`執行節點 #${node}...`, null, true);
+          }
+        } else if (msg.type === 'execution_error' && msg.data) {
+          const errMsg = msg.data.exception_message || 'ComfyUI 執行發生未知錯誤';
+          log(`執行錯誤 (節點 ${msg.data.node_id}): ${errMsg}`, 'ERROR');
+          setProgress(`算圖失敗: ${errMsg}`, 0, false);
+          setDot('error');
+          stopPolling();
+        }
+      };
+
+      ws.onclose = () => {
+        ws = null;
+      };
+    } catch (e) {
+      log(`WebSocket 無法建立，將完全使用輪詢模式: ${e.message}`, 'WARN');
+    }
+  }
+
+  // ==================== 輪詢與影片擷取 ====================
+  function startPollingHistory(promptId) {
+    stopPolling();
+    pollTimer = setInterval(() => {
+      checkHistoryOnce(promptId);
+    }, 3500);
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  async function checkHistoryOnce(promptId) {
+    if (!promptId) return;
+    const baseUrl = getBaseUrl();
+    if (!baseUrl) return;
+
+    try {
+      const res = await fetch(`${baseUrl}/history/${encodeURIComponent(promptId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const record = data[promptId];
+      if (!record) return; // 尚未完成
+
+      // 檢查是否報錯
+      if (record.status?.status_str === 'error') {
+        stopPolling();
+        setDot('error');
+        setProgress('任務執行失敗，請檢查電腦端 ComfyUI 視窗訊息', 0, false);
+        log(`任務 ${promptId} 執行失敗。`, 'ERROR');
+        clearActiveJob();
+        return;
+      }
+
+      // 尋找輸出影片檔案（相容 SaveVideo / VHS_VideoCombine / gifs / videos / images）
+      const mediaFile = extractVideoFromOutputs(record.outputs, config.outputNodeId);
+      if (mediaFile) {
+        stopPolling();
+        const videoUrl = buildViewUrl(baseUrl, mediaFile);
+        showVideoOutput(videoUrl, mediaFile.filename);
+        setProgress('影片生成完成！', 100, false);
+        el.activeNodeText.textContent = '已完成';
+        setDot('online');
+        log(`成功取得影片：${mediaFile.filename}`);
+
+        addJobToHistory({
+          promptId,
+          promptText: activeJob?.promptText || '(歷史任務)',
+          filename: mediaFile.filename,
+          subfolder: mediaFile.subfolder || '',
+          type: mediaFile.type || 'output',
+          time: new Date().toLocaleString()
+        });
+        clearActiveJob();
+      } else if (record.status?.completed) {
+        stopPolling();
+        setDot('online');
+        setProgress('任務已完成，但未偵測到影片輸出節點', 100, false);
+        log(`任務 ${promptId} 已完成，outputs 內容：${JSON.stringify(record.outputs)}`, 'WARN');
+        clearActiveJob();
+      }
+    } catch (e) {
+      // 網路暫時中斷時靜默等待下次輪詢
+    }
+  }
+
+  function extractVideoFromOutputs(outputs, preferredNodeId) {
+    if (!outputs || typeof outputs !== 'object') return null;
+
+    const candidateNodes = [];
+    if (preferredNodeId && outputs[preferredNodeId]) {
+      candidateNodes.push(outputs[preferredNodeId]);
+    }
+    for (const [id, out] of Object.entries(outputs)) {
+      if (id !== preferredNodeId) candidateNodes.push(out);
+    }
+
+    const videoExts = /\.(mp4|webm|mov|mkv|gif)$/i;
+
+    for (const out of candidateNodes) {
+      // VHS_VideoCombine 通常放在 gifs，新版 SaveVideo 放在 videos 或 images
+      for (const key of ['videos', 'gifs', 'images']) {
+        const arr = out?.[key];
+        if (!Array.isArray(arr)) continue;
+        const found = arr.find(item => item?.filename && (key !== 'images' || videoExts.test(item.filename)));
+        if (found) return found;
+      }
+    }
+    return null;
+  }
+
+  function buildViewUrl(baseUrl, fileMeta) {
+    const params = new URLSearchParams({
+      filename: fileMeta.filename,
+      subfolder: fileMeta.subfolder || '',
+      type: fileMeta.type || 'output'
+    });
+    return `${baseUrl}/view?${params.toString()}`;
+  }
+
+  function showVideoOutput(url, filename) {
+    currentVideoMeta = { url, filename };
+    el.outputPanel.classList.remove('hidden');
+    el.outputFilenameLabel.textContent = filename;
+    el.outputVideo.src = url;
+    el.outputVideo.load();
+    el.btnOpenDirect.href = url;
+  }
+
+  async function downloadCurrentVideo() {
+    if (!currentVideoMeta) return;
+    el.btnDownloadVideo.disabled = true;
+    el.btnDownloadVideo.textContent = '下載中...';
+    try {
+      const res = await fetch(currentVideoMeta.url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = currentVideoMeta.filename || 'h3_r2v_output.mp4';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 5000);
+      log(`已觸發下載：${currentVideoMeta.filename}`);
+    } catch (e) {
+      log(`Blob 下載失敗 (${e.message})，改以直接連結開啟。`, 'WARN');
+      window.open(currentVideoMeta.url, '_blank');
+    } finally {
+      el.btnDownloadVideo.disabled = false;
+      el.btnDownloadVideo.textContent = '⬇ 下載影片';
+    }
+  }
+
+  function clearActiveJob() {
+    activeJob = null;
+    saveJsonStorage(STORAGE_KEYS.ACTIVE_JOB, null);
+  }
+
+  // ==================== 歷史紀錄 ====================
+  function addJobToHistory(entry) {
+    jobHistory = [entry, ...jobHistory.filter(x => x.promptId !== entry.promptId)].slice(0, 10);
+    saveJsonStorage(STORAGE_KEYS.HISTORY, jobHistory);
+    renderHistory();
+  }
+
+  function renderHistory() {
+    if (!jobHistory.length) {
+      el.historyList.innerHTML = '<div class="hint">尚無生成紀錄</div>';
+      return;
+    }
+
+    const baseUrl = getBaseUrl();
+    el.historyList.innerHTML = '';
+    jobHistory.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'history-item';
+      row.innerHTML = `
+        <div class="history-text">
+          <div class="history-prompt">${escapeHtml(item.promptText)}</div>
+          <div class="history-meta">${escapeHtml(item.filename)} · ${escapeHtml(item.time)}</div>
+        </div>
+        <button type="button" class="btn-sm">播放</button>
+      `;
+      row.querySelector('button').addEventListener('click', () => {
+        const url = buildViewUrl(baseUrl, item);
+        showVideoOutput(url, item.filename);
+        el.outputPanel.scrollIntoView({ behavior: 'smooth' });
+      });
+      el.historyList.appendChild(row);
+    });
+  }
+
+  // ==================== 事件綁定 ====================
+  el.btnToggleSettings.addEventListener('click', () => {
+    el.settingsPanel.classList.toggle('hidden');
+  });
+  el.btnCloseSettings.addEventListener('click', () => {
+    el.settingsPanel.classList.add('hidden');
+  });
+
+  el.btnTestConn.addEventListener('click', () => {
+    // 測試前先抓取輸入框當下的網址
+    const liveUrl = el.cfgBaseUrl.value.trim();
+    if (liveUrl) config.baseUrl = liveUrl;
+    testConnection();
+  });
+
+  el.btnUploadJson.addEventListener('click', () => el.fileJsonInput.click());
+  el.fileJsonInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      el.cfgWorkflowJson.value = JSON.stringify(parsed, null, 2);
+      el.workflowStatus.textContent = `已讀取檔案：${file.name}（共 ${Object.keys(parsed).length} 個節點，請記得按儲存）`;
+      log(`已讀取 API JSON 檔案：${file.name}`);
+    } catch (err) {
+      alert('JSON 解析失敗，請確認檔案格式正確。');
+    }
+    e.target.value = '';
+  });
+
+  el.btnScanNodes.addEventListener('click', scanWorkflowNodes);
+
+  el.btnAddRefSlot.addEventListener('click', () => {
+    syncRefSlotInputsToMemory();
+    const nextNum = config.refSlots.length + 1;
+    config.refSlots.push({
+      id: 'ref_' + Date.now(),
+      label: `Reference ${nextNum}`,
+      nodeId: '',
+      fieldName: 'image'
+    });
+    renderRefSlotConfigs();
+  });
+
+  el.btnSaveSettings.addEventListener('click', () => {
+    syncRefSlotInputsToMemory();
+
+    // 驗證並儲存 JSON
+    const rawJson = el.cfgWorkflowJson.value.trim();
+    if (rawJson) {
+      try {
+        workflowTemplate = JSON.parse(rawJson);
+        saveJsonStorage(STORAGE_KEYS.WORKFLOW, workflowTemplate);
+      } catch (e) {
+        alert('Workflow JSON 格式不正確，無法儲存：' + e.message);
+        return;
+      }
+    } else {
+      workflowTemplate = null;
+      saveJsonStorage(STORAGE_KEYS.WORKFLOW, null);
+    }
+
+    config.baseUrl = el.cfgBaseUrl.value.trim();
+    config.promptNodeId = el.cfgPromptNodeId.value.trim();
+    config.promptField = el.cfgPromptField.value.trim() || 'text';
+    config.negNodeId = el.cfgNegNodeId.value.trim();
+    config.negField = el.cfgNegField.value.trim() || 'text';
+    config.seedNodeId = el.cfgSeedNodeId.value.trim();
+    config.seedField = el.cfgSeedField.value.trim() || 'seed';
+    config.outputNodeId = el.cfgOutputNodeId.value.trim();
+
+    saveJsonStorage(STORAGE_KEYS.CONFIG, config);
+    populateSettingsUI();
+    renderRefUploadCards();
+    el.settingsPanel.classList.add('hidden');
+    log('設定已儲存至本機瀏覽器。');
+    testConnection();
+  });
+
+  el.chkRandomSeed.addEventListener('change', () => {
+    el.inputSeed.disabled = el.chkRandomSeed.checked;
+  });
+
+  el.btnClearPrompt.addEventListener('click', () => {
+    el.inputPrompt.value = '';
+    el.inputPrompt.focus();
+  });
+
+  el.btnGenerate.addEventListener('click', submitGeneration);
+  el.btnInterrupt.addEventListener('click', interruptExecution);
+  el.btnDownloadVideo.addEventListener('click', downloadCurrentVideo);
+
+  el.btnManualCheck.addEventListener('click', () => {
+    if (activeJob?.promptId) {
+      log(`手動查詢任務進度：${activeJob.promptId}`);
+      connectWebSocket();
+      checkHistoryOnce(activeJob.promptId);
+    } else {
+      log('目前沒有進行中的任務。');
+    }
+  });
+
+  el.btnClearHistory.addEventListener('click', () => {
+    jobHistory = [];
+    saveJsonStorage(STORAGE_KEYS.HISTORY, []);
+    renderHistory();
+  });
+
+  el.btnClearLog.addEventListener('click', () => {
+    el.consoleLog.textContent = '日誌已清除。';
+  });
+
+  // 手機鎖屏或切換 App 回來時，自動重連並檢查算圖是否完成
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && activeJob?.promptId) {
+      log('偵測到返回前景，自動檢查算圖狀態...');
+      connectWebSocket();
+      checkHistoryOnce(activeJob.promptId);
+    }
+  });
+
+  // ==================== 初始化 ====================
+  function init() {
+    populateSettingsUI();
+    renderRefUploadCards();
+    renderHistory();
+
+    // 若已完整設定過，預設收合設定面板讓介面更精簡
+    if (config.baseUrl && config.baseUrl !== DEFAULT_CONFIG.baseUrl && workflowTemplate && config.promptNodeId) {
+      el.settingsPanel.classList.add('hidden');
+      testConnection();
+    }
+
+    // 若上次有未完成任務（例如關掉分頁後重開），自動接續查詢
+    if (activeJob?.promptId) {
+      el.activePromptIdText.textContent = `Prompt ID: ${activeJob.promptId}`;
+      setProgress('偵測到先前未完成任務，正在查詢狀態...', null, true);
+      log(`恢復監控未完成任務：${activeJob.promptId}`);
+      connectWebSocket();
+      checkHistoryOnce(activeJob.promptId);
+      startPollingHistory(activeJob.promptId);
+    }
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
