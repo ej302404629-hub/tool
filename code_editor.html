@@ -649,7 +649,7 @@
       <div class="modal-body">
         <div class="hint-box">
           格式規則（所有標記上下各保留 <strong>3 個空白列</strong>）：<br />
-          • 置換原碼：<code>-置換-</code>　｜　後方插入：<code>-插入-</code>　｜　多段修改分隔：<code>-分隔線-</code>
+          • 置換原碼：<code>-置換-</code>　｜　後方插入：<code>-插入-</code>　｜　多段分隔：<code>-分隔線-</code>　｜　結尾標記：<code>-結束-</code>（程式結束後空三行加上）
         </div>
         <div style="display:flex; justify-content:space-between; align-items:center;">
           <span style="font-size:13px; color:var(--muted);">貼上完整特殊置換或分段特殊置換區塊：</span>
@@ -658,7 +658,7 @@
             <button id="btnClearSpecial">🧹 清空</button>
           </div>
         </div>
-        <textarea id="specialInput" class="special-textarea" spellcheck="false" placeholder="A&#10;&#10;&#10;&#10;-置換-&#10;&#10;&#10;&#10;B&#10;&#10;&#10;&#10;-分隔線-&#10;&#10;&#10;&#10;C&#10;&#10;&#10;&#10;-插入-&#10;&#10;&#10;&#10;D"></textarea>
+        <textarea id="specialInput" class="special-textarea" spellcheck="false" placeholder="A&#10;&#10;&#10;&#10;-置換-&#10;&#10;&#10;&#10;B&#10;&#10;&#10;&#10;-分隔線-&#10;&#10;&#10;&#10;C&#10;&#10;&#10;&#10;-插入-&#10;&#10;&#10;&#10;D&#10;&#10;&#10;&#10;-結束-"></textarea>
         <div id="specialStatus" class="match-status">請貼上特殊置換內容以自動檢查比對結果。</div>
       </div>
       <div class="modal-footer">
@@ -738,6 +738,23 @@
       </div>
     </div>
   </div>
+  <!-- 特殊置換缺少結束標記警告 Modal -->
+  <div id="endMarkerAlertBackdrop" class="modal-backdrop" style="z-index: 250;">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <span>⚠️ 特殊置換格式警告</span>
+      </div>
+      <div class="modal-body">
+        <p id="endMarkerAlertMsg" style="margin:0; line-height:1.6; font-size:14px;">
+          最後沒有看到「<code>-結束-</code>」標記！<br />
+          所有程式碼結束後必須<strong>空三行</strong>並加上「<code>-結束-</code>」，內容可能複製不完整或遭截斷，已阻擋本次執行。
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btnCloseEndMarkerAlert" class="btn-primary">我知道了</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast 容器 -->
   <div id="toastContainer" class="toast-container"></div>
@@ -763,6 +780,8 @@
       const BLOCK_SEPARATOR_REGEX = /\n[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*-分隔線-[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*\n/g;
       // 單段操作分隔線：上文換行 + 3個空行 + (-置換- 或 -插入-) + 換行 + 3個空行
       const SPECIAL_DELIMITER_REGEX = /\n[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*(-置換-|-插入-)[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*\n/g;
+      // 結尾標記：上文換行 + 3個空行 + -結束- + 可選尾部空白或換行
+      const END_MARKER_REGEX = /\n[ \t]*\n[ \t]*\n[ \t]*\n[ \t]*-結束-[ \t]*(?:\n[ \t]*)*$/;
 
       let fileHandle = null;
       let backupDirHandle = null;
@@ -852,6 +871,11 @@
       const btnConfirmCancel = document.getElementById("btnConfirmCancel");
       const btnBackupThenSave = document.getElementById("btnBackupThenSave");
       const btnForceSave = document.getElementById("btnForceSave");
+      // 缺少結束標記警告 Modal DOM 與狀態
+      const endMarkerAlertBackdrop = document.getElementById("endMarkerAlertBackdrop");
+      const endMarkerAlertMsg = document.getElementById("endMarkerAlertMsg");
+      const btnCloseEndMarkerAlert = document.getElementById("btnCloseEndMarkerAlert");
+      let endMarkerAlertShown = false;
 
       const toastContainer = document.getElementById("toastContainer");
 
@@ -1479,14 +1503,32 @@
       // ============================
       // 特殊置換邏輯（支援多段 -分隔線- 與 -置換- / -插入-）
       // ============================
+      function showEndMarkerAlert(reasonHtml) {
+        if (endMarkerAlertMsg && reasonHtml) {
+          endMarkerAlertMsg.innerHTML = reasonHtml;
+        }
+        endMarkerAlertBackdrop.classList.add("open");
+        endMarkerAlertShown = true;
+        setTimeout(() => btnCloseEndMarkerAlert.focus(), 50);
+      }
+
+      function closeEndMarkerAlert() {
+        endMarkerAlertBackdrop.classList.remove("open");
+        if (specialModalBackdrop.classList.contains("open")) {
+          setTimeout(() => specialInput.focus(), 50);
+        }
+      }
+
       function openSpecialModal() {
+        endMarkerAlertShown = false;
         specialModalBackdrop.classList.add("open");
-        validateSpecialInput();
+        validateSpecialInput({ forceAlert: Boolean(specialInput.value.trim()) });
         setTimeout(() => specialInput.focus(), 50);
       }
 
       function closeSpecialModal() {
         debouncedValidateSpecial.cancel();
+        closeEndMarkerAlert();
         specialModalBackdrop.classList.remove("open");
       }
 
@@ -1521,7 +1563,7 @@
         return segments;
       }
 
-      function validateSpecialInput() {
+      function validateSpecialInput({ forceAlert = false } = {}) {
         const raw = normalizeEOL(specialInput.value);
         parsedBatch = null;
         btnApplySpecial.disabled = true;
@@ -1529,12 +1571,33 @@
         btnApplySpecialAll.style.display = "none";
 
         if (!raw.trim()) {
+          endMarkerAlertShown = false;
           specialStatus.className = "match-status";
           specialStatus.textContent = "請貼上特殊置換內容以自動檢查比對結果。";
           return;
         }
 
-        const rawSegments = splitSpecialBlocks(raw);
+        const endMatch = raw.match(END_MARKER_REGEX);
+        if (!endMatch) {
+          const hasEndToken = /(?:^|\n)[ \t]*-結束-[ \t]*(?:\n|$)/.test(raw);
+          const statusMsg = hasEndToken
+            ? "結束標記格式錯誤：「-結束-」必須位於所有程式碼最後方，且上方需保留 3 個空白列。"
+            : "缺少結束標記：所有程式碼結束後必須空三行並加上「-結束-」（可能是複製不完整或輸出遭截斷）。";
+          const alertHtml = hasEndToken
+            ? '偵測到「<code>-結束-</code>」位置或空行數不正確！<br />「<code>-結束-</code>」必須放在<strong>所有程式碼的最後方</strong>，且上方需保留 <strong>3 個空白列</strong>。為避免誤改程式碼，已阻擋本次執行。'
+            : '最後沒有看到「<code>-結束-</code>」標記！<br />所有程式碼結束後必須<strong>空三行</strong>並加上「<code>-結束-</code>」（可能是內容複製不完整或輸出遭截斷）。為避免改壞程式碼，已阻擋本次執行。';
+
+          specialStatus.className = "match-status err";
+          specialStatus.textContent = "❌ " + statusMsg;
+          if (forceAlert || !endMarkerAlertShown) {
+            showEndMarkerAlert(alertHtml);
+          }
+          return;
+        }
+
+        endMarkerAlertShown = false;
+        const bodyRaw = raw.slice(0, endMatch.index);
+        const rawSegments = splitSpecialBlocks(bodyRaw);
         let simText = editor.value;
         const analyzed = [];
 
@@ -1792,6 +1855,10 @@
       const debouncedValidateSpecial = debounce(validateSpecialInput, 280);
 
       function applySpecialBatch(replaceAllSingle = false) {
+        if (!END_MARKER_REGEX.test(normalizeEOL(specialInput.value))) {
+          showEndMarkerAlert('最後沒有看到「<code>-結束-</code>」標記！<br />所有程式碼結束後必須<strong>空三行</strong>並加上「<code>-結束-</code>」，已阻擋本次執行。');
+          return;
+        }
         if (!parsedBatch) return;
         const { items, isMultiBlock } = parsedBatch;
         pushUndoState();
@@ -2070,6 +2137,10 @@
             computeFindMatches();
           }
         } else if (e.key === "Escape") {
+          if (endMarkerAlertBackdrop.classList.contains("open")) {
+            closeEndMarkerAlert();
+            return;
+          }
           findPanel.classList.remove("open");
           closeSpecialModal();
           closeSplitModal();
@@ -2144,8 +2215,16 @@
         specialStatus.textContent = "⏳ 正在比對檢查中...";
         debouncedValidateSpecial();
       });
+      specialInput.addEventListener("paste", () => {
+        setTimeout(() => {
+          debouncedValidateSpecial.cancel();
+          endMarkerAlertShown = false;
+          validateSpecialInput({ forceAlert: true });
+        }, 0);
+      });
       btnClearSpecial.addEventListener("click", () => {
         debouncedValidateSpecial.cancel();
+        endMarkerAlertShown = false;
         specialInput.value = "";
         validateSpecialInput();
         specialInput.focus();
@@ -2154,13 +2233,15 @@
         try {
           const text = await navigator.clipboard.readText();
           debouncedValidateSpecial.cancel();
+          endMarkerAlertShown = false;
           specialInput.value = text;
-          validateSpecialInput();
+          validateSpecialInput({ forceAlert: true });
         } catch {
           showToast("瀏覽器未授權直接讀取剪貼簿，請直接在下方框內按 Ctrl+V 貼上。", "warning");
           specialInput.focus();
         }
       });
+      btnCloseEndMarkerAlert.addEventListener("click", closeEndMarkerAlert);
       btnApplySpecial.addEventListener("click", () => applySpecialBatch(false));
       btnApplySpecialAll.addEventListener("click", () => applySpecialBatch(true));
 
