@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ComfyUI H3 R2V Mobile Controller v3</title>
+  <title>ComfyUI Multi-Workflow Mobile Controller v4</title>
   <style>
     :root {
       --bg-main: #16171a;
@@ -309,28 +309,25 @@
       color: var(--text-dim);
     }
 
-    /* Quick Preset Pills for Duration */
-    .preset-row {
+    /* Duration Slider */
+    .duration-range-wrap {
+      margin: 6px 0 8px;
+    }
+
+    .duration-range {
+      width: 100%;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .duration-scale {
       display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      margin-bottom: 8px;
-    }
-
-    .preset-pill {
-      padding: 5px 10px;
-      font-size: 12px;
+      justify-content: space-between;
       font-family: var(--mono);
-      border-radius: 99px;
-      background: var(--bg-input);
-      border: 1px solid var(--border);
+      font-size: 10px;
       color: var(--text-dim);
-    }
-
-    .preset-pill.active {
-      background: rgba(232, 140, 36, 0.18);
-      border-color: var(--accent);
-      color: var(--accent);
+      margin-top: 2px;
     }
 
     /* Toggle Switch Card for Lightning LoRA */
@@ -528,40 +525,6 @@
       gap: 6px;
       flex-wrap: wrap;
     }
-    .ref-audio-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 6px;
-    }
-
-    .audio-pill {
-      font-family: var(--mono);
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: #1d1f24;
-      color: var(--text-dim);
-    }
-
-    .audio-pill.has-audio {
-      color: var(--green);
-      border-color: rgba(34, 197, 94, 0.4);
-      background: rgba(34, 197, 94, 0.1);
-    }
-
-    .audio-pill.no-audio {
-      color: var(--accent);
-      border-color: rgba(232, 140, 36, 0.45);
-      background: rgba(232, 140, 36, 0.1);
-    }
-
-    .ref-audio-toggle {
-      font-size: 11px;
-      color: var(--text-main);
-    }
 
     /* Reference Slot Config Row */
     .slot-config-row {
@@ -738,6 +701,74 @@
       border-top: 1px solid var(--border);
       margin: 14px 0;
     }
+    /* Workflow Switcher Tabs */
+    .wf-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .wf-tab {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 6px;
+      color: var(--text-dim);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: border-color 0.15s, background 0.15s, color 0.15s;
+    }
+
+    .wf-tab .wf-tab-icon {
+      font-size: 18px;
+      line-height: 1.1;
+    }
+
+    .wf-tab .wf-tab-sub {
+      font-size: 10px;
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .wf-tab.active {
+      border-color: var(--accent);
+      background: rgba(232, 140, 36, 0.14);
+      color: var(--text-main);
+      box-shadow: 0 0 0 1px rgba(232, 140, 36, 0.35);
+    }
+
+    .output-img {
+      width: 100%;
+      max-height: 70vh;
+      object-fit: contain;
+      display: block;
+      background: #0b0c0e;
+    }
+
+    .output-3d-box {
+      padding: 24px 16px;
+      text-align: center;
+      background: radial-gradient(circle at top, rgba(232, 140, 36, 0.14), #0b0c0e 70%);
+    }
+
+    .output-3d-icon {
+      font-size: 40px;
+      margin-bottom: 6px;
+    }
+
+    .output-3d-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-main);
+      word-break: break-all;
+      margin-bottom: 4px;
+    }
   </style>
 </head>
 <body>
@@ -745,7 +776,7 @@
 <header>
   <div class="brand">
     <span id="statusDot" class="status-dot" title="連線狀態"></span>
-    <span>H3 R2V Controller</span>
+    <span id="brandTitle">ComfyUI Multi-Workflow</span>
   </div>
   <div class="header-actions">
     <button id="btnTestConn" class="btn-sm" type="button">測試連線</button>
@@ -758,7 +789,7 @@
   <!-- ==================== 設定面板（可收合） ==================== -->
   <section id="settingsPanel" class="panel">
     <div class="panel-header">
-      <div class="panel-title">⚙ ComfyUI 連線與 H3 R2V 節點設定</div>
+      <div class="panel-title" id="settingsPanelTitle">⚙ ComfyUI 連線與節點設定</div>
       <button id="btnCloseSettings" class="btn-sm" type="button">收合</button>
     </div>
 
@@ -789,7 +820,7 @@
     <hr class="divider" />
 
     <div class="field-group">
-      <label>H3 R2V API Workflow JSON 模板（由 ComfyUI Export API 匯出）</label>
+      <label id="lblWorkflowJsonTitle">目前工作流 API Workflow JSON 模板（由 ComfyUI Export API 匯出）</label>
       <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
         <button id="btnUploadJson" class="btn-sm" type="button">📂 匯入 API JSON 檔</button>
         <button id="btnAutoDetectNodes" class="btn-sm" type="button">⚡ 自動偵測節點</button>
@@ -803,7 +834,7 @@
 
     <hr class="divider" />
 
-    <div class="panel-title" style="margin-bottom:10px;">🧩 H3 R2V 節點 ID 對應區</div>
+    <div class="panel-title" id="nodeMappingTitle" style="margin-bottom:10px;">🧩 節點 ID 對應區</div>
 
     <!-- 正向提示詞節點 -->
     <div class="grid-2 field-group">
@@ -829,39 +860,68 @@
       </div>
     </div>
 
-    <!-- 影片秒數節點 -->
-    <div class="grid-2 field-group">
-      <div>
-        <label for="cfgDurationNodeId">影片秒數 節點 ID</label>
-        <input id="cfgDurationNodeId" class="mono" type="text" placeholder="132" />
+    <!-- 影片工作流專用節點 -->
+    <div id="cfgVideoNodesGroup">
+      <div class="grid-2 field-group">
+        <div>
+          <label for="cfgDurationNodeId">影片秒數 節點 ID</label>
+          <input id="cfgDurationNodeId" class="mono" type="text" placeholder="132" />
+        </div>
+        <div>
+          <label for="cfgDurationField">秒數欄位名稱</label>
+          <input id="cfgDurationField" class="mono" type="text" placeholder="value" value="value" />
+        </div>
       </div>
-      <div>
-        <label for="cfgDurationField">秒數欄位名稱</label>
-        <input id="cfgDurationField" class="mono" type="text" placeholder="value" value="value" />
+
+      <div class="grid-2 field-group">
+        <div>
+          <label for="cfgAspectNodeId">畫面比例 節點 ID</label>
+          <input id="cfgAspectNodeId" class="mono" type="text" placeholder="115" />
+        </div>
+        <div>
+          <label for="cfgAspectField">比例欄位名稱</label>
+          <input id="cfgAspectField" class="mono" type="text" placeholder="aspect_ratio" value="aspect_ratio" />
+        </div>
+      </div>
+
+      <div class="grid-2 field-group">
+        <div>
+          <label for="cfgLightningNodeId">Lightning 加速 節點 ID</label>
+          <input id="cfgLightningNodeId" class="mono" type="text" placeholder="146" />
+        </div>
+        <div>
+          <label for="cfgLightningField">加速開關欄位名稱</label>
+          <input id="cfgLightningField" class="mono" type="text" placeholder="value" value="value" />
+        </div>
       </div>
     </div>
 
-    <!-- 畫面比例節點 -->
-    <div class="grid-2 field-group">
-      <div>
-        <label for="cfgAspectNodeId">畫面比例 節點 ID</label>
-        <input id="cfgAspectNodeId" class="mono" type="text" placeholder="115" />
+    <!-- 文生圖工作流專用節點 -->
+    <div id="cfgImageNodesGroup" class="hidden">
+      <div class="grid-3 field-group">
+        <div>
+          <label for="cfgSizeNodeId">解析度 節點 ID</label>
+          <input id="cfgSizeNodeId" class="mono" type="text" placeholder="例: 5" />
+        </div>
+        <div>
+          <label for="cfgWidthField">寬度欄位</label>
+          <input id="cfgWidthField" class="mono" type="text" placeholder="width" value="width" />
+        </div>
+        <div>
+          <label for="cfgHeightField">高度欄位</label>
+          <input id="cfgHeightField" class="mono" type="text" placeholder="height" value="height" />
+        </div>
       </div>
-      <div>
-        <label for="cfgAspectField">比例欄位名稱</label>
-        <input id="cfgAspectField" class="mono" type="text" placeholder="aspect_ratio" value="aspect_ratio" />
-      </div>
-    </div>
 
-    <!-- Lightning 4 步加速節點 -->
-    <div class="grid-2 field-group">
-      <div>
-        <label for="cfgLightningNodeId">Lightning 加速 節點 ID</label>
-        <input id="cfgLightningNodeId" class="mono" type="text" placeholder="146" />
-      </div>
-      <div>
-        <label for="cfgLightningField">加速開關欄位名稱</label>
-        <input id="cfgLightningField" class="mono" type="text" placeholder="value" value="value" />
+      <div class="grid-2 field-group">
+        <div>
+          <label for="cfgStepsNodeId">步數 Steps 節點 ID（選填）</label>
+          <input id="cfgStepsNodeId" class="mono" type="text" placeholder="留空沿用模板預設" />
+        </div>
+        <div>
+          <label for="cfgStepsField">步數欄位名稱</label>
+          <input id="cfgStepsField" class="mono" type="text" placeholder="steps" value="steps" />
+        </div>
       </div>
     </div>
 
@@ -878,8 +938,8 @@
     </div>
 
     <div class="field-group">
-      <label for="cfgOutputNodeId">輸出影片 節點 ID（留空亦會自動偵測影片輸出）</label>
-      <input id="cfgOutputNodeId" class="mono" type="text" placeholder="92" />
+      <label for="cfgOutputNodeId">輸出結果 節點 ID（留空會自動偵測影片／圖片／3D 檔案）</label>
+      <input id="cfgOutputNodeId" class="mono" type="text" placeholder="留空自動偵測" />
     </div>
 
     <hr class="divider" />
@@ -934,9 +994,17 @@
     </div>
     <div id="hwMonitorHint" class="hint" style="margin-top:6px;">尚未更新</div>
   </section>
+  <!-- ==================== 0.5 工作流切換器 ==================== -->
+  <section class="panel" id="workflowSwitcherPanel">
+    <div class="panel-header" style="margin-bottom:10px;">
+      <div class="panel-title">🔀 選擇執行工作流</div>
+      <span id="activeWfJsonBadge" class="node-badge">未載入 JSON</span>
+    </div>
+    <div id="wfTabsContainer" class="wf-tabs"></div>
+  </section>
 
   <!-- ==================== 1. Reference 上傳區 ==================== -->
-  <section class="panel">
+  <section id="refUploadPanel" class="panel">
     <div class="panel-header">
       <div class="panel-title">🎞 Reference 參考圖／影片上傳</div>
       <label class="checkbox-label" title="送出時自動移除未選擇檔案的 Reference 節點與其轉接節點">
@@ -957,76 +1025,176 @@
       </div>
     </div>
 
-    <div class="field-group">
-      <textarea id="inputPrompt" placeholder="輸入中文或英文構想（例如：讓 Picture 1 的主角照著 Video 1 的動作在雨夜街頭轉身，鏡頭緩慢推進），再點下方 AI 轉寫為 H3 R2V 英文提示詞..."></textarea>
-      <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; align-items:center;">
-        <select id="quickGeminiModel" class="quick-model-select" title="快速切換 Gemini 模型">
-          <option value="gemini-3.5-flash-lite">3.5-flash-lite</option>
-          <option value="gemini-3.8-flash">3.8-flash</option>
-          <option value="__custom__">自訂模型...</option>
-        </select>
-        <button id="btnAiOptimizePrompt" class="btn-sm btn-ai" type="button" style="flex:1;">✨ AI 轉寫 H3 英文提示詞</button>
-        <button id="btnRestoreOriginalPrompt" class="btn-sm hidden" type="button">↩ 還原原文</button>
+    <div id="promptInputSection">
+      <div class="field-group">
+        <textarea id="inputPrompt" placeholder="輸入中文或英文構想（例如：讓 Picture 1 的主角照著 Video 1 的動作在雨夜街頭轉身，鏡頭緩慢推進），再點下方 AI 轉寫為 H3 R2V 英文提示詞..."></textarea>
+        <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; align-items:center;">
+          <select id="quickGeminiModel" class="quick-model-select" title="快速切換 Gemini 模型">
+            <option value="gemini-3.5-flash-lite">3.5-flash-lite</option>
+            <option value="gemini-3.8-flash">3.8-flash</option>
+            <option value="__custom__">自訂模型...</option>
+          </select>
+          <button id="btnAiOptimizePrompt" class="btn-sm btn-ai" type="button" style="flex:1;">✨ AI 轉寫 H3 英文提示詞</button>
+          <button id="btnRestoreOriginalPrompt" class="btn-sm hidden" type="button">↩ 還原原文</button>
+        </div>
+      </div>
+
+      <div id="negPromptWrapper" class="field-group hidden">
+        <label for="inputNegPrompt">負向提示詞 (Negative Prompt)</label>
+        <textarea id="inputNegPrompt" style="min-height:64px;" placeholder="輸入負向提示詞（留空則沿用模板預設）..."></textarea>
       </div>
     </div>
 
-    <div id="negPromptWrapper" class="field-group hidden">
-      <label for="inputNegPrompt">負向提示詞 (Negative Prompt)</label>
-      <textarea id="inputNegPrompt" style="min-height:64px;" placeholder="輸入負向提示詞（留空則沿用模板預設）..."></textarea>
+    <div id="noPromptHint" class="hint hidden" style="margin-bottom:10px;">
+      此工作流未綁定提示詞節點（純多視角參考圖驅動），上傳圖片後即可直接生成 3D 模型。
     </div>
 
     <hr class="divider" />
 
-    <!-- 影片秒數（節點 132）與 畫面比例（節點 115） -->
-    <div class="grid-2 field-group">
-      <div>
-        <label for="inputDuration">
-          ⏱ 影片秒數 <span id="badgeDurationNode" class="node-badge">ID:132</span>
-        </label>
-        <div class="preset-row" id="durationPresets">
-          <button type="button" class="preset-pill" data-sec="3">3s</button>
-          <button type="button" class="preset-pill active" data-sec="5">5s</button>
-          <button type="button" class="preset-pill" data-sec="6">6s</button>
-          <button type="button" class="preset-pill" data-sec="8">8s</button>
-          <button type="button" class="preset-pill" data-sec="10">10s</button>
+    <!-- 影片專用參數區 -->
+    <div id="videoParamsGroup">
+      <div class="grid-2 field-group">
+        <div>
+          <label for="inputDuration">
+            ⏱ 影片秒數 <span id="badgeDurationNode" class="node-badge">ID:132</span>
+          </label>
+          <div class="duration-range-wrap">
+            <input id="rangeDuration" class="duration-range" type="range" min="3" max="20" step="0.5" value="8" />
+            <div class="duration-scale">
+              <span>3s</span>
+              <span>8s</span>
+              <span>20s</span>
+            </div>
+          </div>
+          <input id="inputDuration" class="mono" type="number" step="0.5" min="3" max="20" value="8" />
+          <div id="frameCalcHint" class="hint">對齊步長：約 192 幀 @ 24fps</div>
         </div>
-        <input id="inputDuration" class="mono" type="number" step="0.5" min="1" max="15" value="5" />
-        <div id="frameCalcHint" class="hint">對齊步長：約 124 幀 @ 24fps</div>
+
+        <div>
+          <label for="selectAspectRatio">
+            📐 畫面比例 <span id="badgeAspectNode" class="node-badge">ID:115</span>
+          </label>
+          <select id="selectAspectRatio">
+            <option value="16:9 (Widescreen)">16:9 橫式寬螢幕 (Widescreen)</option>
+            <option value="9:16 (Portrait Widescreen)" selected>9:16 直式短影音 (Portrait)</option>
+            <option value="1:1 (Square)">1:1 正方形 (Square)</option>
+            <option value="4:3 (Standard)">4:3 橫式標準 (Standard)</option>
+            <option value="3:4 (Portrait Standard)">3:4 直式標準 (Portrait)</option>
+            <option value="3:2 (Photo)">3:2 橫式相片 (Photo)</option>
+            <option value="2:3 (Portrait Photo)">2:3 直式相片 (Portrait)</option>
+            <option value="21:9 (Ultrawide)">21:9 電影超寬 (Ultrawide)</option>
+          </select>
+          <div class="hint">套用 ResolutionSelector (0.4 MP)</div>
+        </div>
       </div>
 
-      <div>
-        <label for="selectAspectRatio">
-          📐 畫面比例 <span id="badgeAspectNode" class="node-badge">ID:115</span>
+      <div class="field-group">
+        <label class="toggle-card active" id="lightningCard" for="chkLightning">
+          <div class="toggle-info">
+            <div class="toggle-title">
+              ⚡ Lightning 4 步加速模式
+              <span id="badgeLightningNode" class="node-badge">ID:146</span>
+            </div>
+            <div id="lightningModeDesc" class="toggle-sub">目前：開啟（4 步 Turbo LoRA 極速生成）</div>
+          </div>
+          <span class="switch">
+            <input id="chkLightning" type="checkbox" checked />
+            <span class="slider"></span>
+          </span>
         </label>
-        <select id="selectAspectRatio">
-          <option value="16:9 (Widescreen)" selected>16:9 橫式寬螢幕 (Widescreen)</option>
-          <option value="9:16 (Portrait Widescreen)">9:16 直式短影音 (Portrait)</option>
-          <option value="1:1 (Square)">1:1 正方形 (Square)</option>
-          <option value="4:3 (Standard)">4:3 橫式標準 (Standard)</option>
-          <option value="3:4 (Portrait Standard)">3:4 直式標準 (Portrait)</option>
-          <option value="3:2 (Photo)">3:2 橫式相片 (Photo)</option>
-          <option value="2:3 (Portrait Photo)">2:3 直式相片 (Portrait)</option>
-          <option value="21:9 (Ultrawide)">21:9 電影超寬 (Ultrawide)</option>
-        </select>
-        <div class="hint">套用 ResolutionSelector (0.4 MP)</div>
+      </div>
+
+      <div class="field-group">
+        <label class="toggle-card" id="outputAudioCard" for="chkOutputAudio">
+          <div class="toggle-info">
+            <div class="toggle-title">
+              🔊 輸出音軌
+              <span class="node-badge">ID:130</span>
+            </div>
+            <div id="outputAudioDesc" class="toggle-sub">目前：關閉（送出時自動拔除節點 130 音軌）</div>
+          </div>
+          <span class="switch">
+            <input id="chkOutputAudio" type="checkbox" />
+            <span class="slider"></span>
+          </span>
+        </label>
       </div>
     </div>
 
-    <!-- Lightning 4 步加速開關（節點 146） -->
-    <div class="field-group">
-      <label class="toggle-card" id="lightningCard" for="chkLightning">
-        <div class="toggle-info">
-          <div class="toggle-title">
-            ⚡ Lightning 4 步加速模式
-            <span id="badgeLightningNode" class="node-badge">ID:146</span>
+    <!-- 文生圖專用參數區 -->
+    <div id="imageParamsGroup" class="hidden">
+      <div class="field-group">
+        <label class="toggle-card active" id="turnaroundPrefixCard" for="chkTurnaroundPrefix">
+          <div class="toggle-info">
+            <div class="toggle-title">📐 自動套用四視圖提示詞前綴</div>
+            <div id="turnaroundPrefixDesc" class="toggle-sub">目前：開啟（送出時自動在開頭加上正/左/背/右四等份指令）</div>
           </div>
-          <div id="lightningModeDesc" class="toggle-sub">目前：關閉（20 步完整品質採樣）</div>
+          <span class="switch">
+            <input id="chkTurnaroundPrefix" type="checkbox" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="grid-2 field-group">
+        <div>
+          <label for="selectImgPreset">
+            📐 常用解析度 <span id="badgeSizeNode" class="node-badge">未設ID</span>
+          </label>
+          <select id="selectImgPreset">
+            <option value="2112x896" selected>2112 × 896 (2K 四視圖・對齊 6336×2688)</option>
+            <option value="1024x1024">1024 × 1024 (1:1 Q版立繪)</option>
+            <option value="1344x768">1344 × 768 (16:9 橫式)</option>
+            <option value="768x1344">768 × 1344 (9:16 直式)</option>
+            <option value="1280x960">1280 × 960 (4:3 標準)</option>
+            <option value="1536x1536">1536 × 1536 (高清 1:1)</option>
+            <option value="custom">自訂寬高</option>
+          </select>
         </div>
-        <span class="switch">
-          <input id="chkLightning" type="checkbox" />
-          <span class="slider"></span>
-        </span>
-      </label>
+        <div>
+          <label for="inputImgSteps">
+            🔁 採樣步數 <span id="badgeStepsNode" class="node-badge">未設ID</span>
+          </label>
+          <input id="inputImgSteps" class="mono" type="number" min="1" max="100" step="1" value="25" />
+        </div>
+      </div>
+      <div class="grid-2 field-group">
+        <div>
+          <label for="inputImgWidth">寬度 (Width)</label>
+          <input id="inputImgWidth" class="mono" type="number" min="256" max="4096" step="16" value="2112" />
+        </div>
+        <div>
+          <label for="inputImgHeight">高度 (Height)</label>
+          <input id="inputImgHeight" class="mono" type="number" min="256" max="4096" step="16" value="896" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 3D 多視角裁切專用參數區 -->
+    <div id="threeDParamsGroup" class="hidden">
+      <div class="field-group">
+        <label class="toggle-card active" id="autoCrop3dCard" for="chkAutoCrop3d">
+          <div class="toggle-info">
+            <div class="toggle-title">✂ 自動四等份裁切覆寫</div>
+            <div id="autoCrop3dDesc" class="toggle-sub">目前：開啟（依下方大圖尺寸自動覆寫 4 顆裁切節點）</div>
+          </div>
+          <span class="switch">
+            <input id="chkAutoCrop3d" type="checkbox" checked />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+      <div class="grid-2 field-group">
+        <div>
+          <label for="input3dCropW">四視圖大圖總寬度</label>
+          <input id="input3dCropW" class="mono" type="number" min="256" max="8192" step="4" value="2112" />
+        </div>
+        <div>
+          <label for="input3dCropH">四視圖大圖總高度</label>
+          <input id="input3dCropH" class="mono" type="number" min="256" max="8192" step="4" value="896" />
+        </div>
+      </div>
+      <div id="crop3dCalcHint" class="hint" style="margin-bottom:10px;">每格裁切：528 × 896（X = 0, 528, 1056, 1584｜Y = 0）</div>
     </div>
 
     <!-- Seed 控制 -->
@@ -1075,10 +1243,16 @@
 
     <div class="video-wrap">
       <video id="outputVideo" controls playsinline loop autoplay muted></video>
+      <img id="outputImage" class="output-img hidden" alt="生成圖片預覽" />
+      <div id="output3dBox" class="output-3d-box hidden">
+        <div class="output-3d-icon">🧊</div>
+        <div id="output3dName" class="output-3d-name">model.glb</div>
+        <div class="hint">3D 模型已生成，點擊下方按鈕直接下載檔案</div>
+      </div>
     </div>
 
     <div class="grid-2">
-      <button id="btnDownloadVideo" class="btn-primary" type="button">⬇ 下載影片</button>
+      <button id="btnDownloadVideo" class="btn-primary" type="button">⬇ 下載檔案</button>
       <a id="btnOpenDirect" class="btn" href="#" target="_blank" rel="noopener">↗ 瀏覽器另開</a>
     </div>
   </section>
@@ -1111,6 +1285,9 @@
 
   // ==================== 常數與儲存鍵 ====================
   const STORAGE_KEYS = {
+    GLOBAL: 'comfy_multi_global_v4',
+    PROFILES: 'comfy_multi_profiles_v4',
+    WORKFLOW_PREFIX: 'comfy_multi_wf_v4_',
     CONFIG: 'comfy_h3_config_v3',
     LEGACY_V2: 'comfy_h3_config_v2',
     LEGACY_V1: 'comfy_h3_config_v1',
@@ -1119,34 +1296,91 @@
     HISTORY: 'comfy_h3_history_v1'
   };
 
-  const DEFAULT_CONFIG = {
+  const DEFAULT_GLOBAL = {
     baseUrl: 'http://100.101.53.81:8188',
-    promptNodeId: '138',
     geminiApiKey: '',
     geminiModel: 'gemini-3.5-flash-lite',
-    promptField: 'value',
-    negNodeId: '',
-    negField: 'text',
-    durationNodeId: '132',
-    durationField: 'value',
-    aspectNodeId: '115',
-    aspectField: 'aspect_ratio',
-    lightningNodeId: '146',
-    lightningField: 'value',
-    seedNodeId: '129',
-    seedField: 'noise_seed',
-    outputNodeId: '92',
-    autoRemoveEmptyRefs: true,
-    refSlots: [
-      { id: 'ref_1', label: 'Picture 1 (主參考圖)', nodeId: '137', fieldName: 'image', mediaType: 'auto' },
-      { id: 'ref_2', label: 'Picture 2 (次參考圖)', nodeId: '139', fieldName: 'image', mediaType: 'auto' },
-      { id: 'ref_3', label: 'Video 1 (參考影片)', nodeId: '', fieldName: 'file', mediaType: 'video' }
-    ]
+    activeProfileId: 'h3_r2v'
+  };
+
+  const PROFILE_ORDER = ['h3_r2v', 'qwen_t2i', 'pixal3d_mv'];
+  const TURNAROUND_PROMPT_PREFIX = '角色設定四視圖（Character Turnaround Sheet），畫面水平均分為四等份，從左到右依序排列同一個角色的四個正交視角：最左側為正面視角、左二為左側側面視角、右二為背面視角、最右側為右側側面視角。';
+
+  const DEFAULT_PROFILES = {
+    h3_r2v: {
+      id: 'h3_r2v',
+      name: 'H3 R2V',
+      shortSub: '圖/影生影片',
+      icon: '🎬',
+      type: 'video',
+      promptNodeId: '138',
+      promptField: 'value',
+      negNodeId: '',
+      negField: 'text',
+      durationNodeId: '132',
+      durationField: 'value',
+      aspectNodeId: '115',
+      aspectField: 'aspect_ratio',
+      lightningNodeId: '146',
+      lightningField: 'value',
+      seedNodeId: '129',
+      seedField: 'noise_seed',
+      outputNodeId: '92',
+      autoRemoveEmptyRefs: true,
+      refSlots: [
+        { id: 'ref_1', label: 'Picture 1 (主參考圖)', nodeId: '137', fieldName: 'image', mediaType: 'auto' },
+        { id: 'ref_2', label: 'Picture 2 (次參考圖)', nodeId: '139', fieldName: 'image', mediaType: 'auto' },
+        { id: 'ref_3', label: 'Video 1 (參考影片)', nodeId: '', fieldName: 'file', mediaType: 'video' }
+      ]
+    },
+    qwen_t2i: {
+      id: 'qwen_t2i',
+      name: 'Qwen 2.1',
+      shortSub: '2D 文生圖',
+      icon: '🎨',
+      type: 'image',
+      promptNodeId: '',
+      promptField: 'text',
+      negNodeId: '',
+      negField: 'text',
+      sizeNodeId: '',
+      widthField: 'width',
+      heightField: 'height',
+      stepsNodeId: '',
+      stepsField: 'steps',
+      seedNodeId: '',
+      seedField: 'seed',
+      outputNodeId: '',
+      autoRemoveEmptyRefs: true,
+      refSlots: []
+    },
+    pixal3d_mv: {
+      id: 'pixal3d_mv',
+      name: 'Pixal3D',
+      shortSub: '多視角生 3D',
+      icon: '🧊',
+      type: '3d',
+      promptNodeId: '',
+      promptField: 'text',
+      negNodeId: '',
+      negField: 'text',
+      seedNodeId: '',
+      seedField: 'seed',
+      outputNodeId: '',
+      autoRemoveEmptyRefs: true,
+      refSlots: [
+        { id: 'mv_sheet', label: '四視圖大圖 (2112×896)', nodeId: '', fieldName: 'image', mediaType: 'image' }
+      ]
+    }
   };
 
   // ==================== 執行期狀態 ====================
-  let config = initConfig();
-  let workflowTemplate = loadJsonStorage(STORAGE_KEYS.WORKFLOW, null);
+  let globalConfig = null;
+  let profiles = null;
+  let activeProfileId = 'h3_r2v';
+  let config = null;
+  let workflowTemplate = null;
+  initMultiWorkflowState();
   let activeJob = loadJsonStorage(STORAGE_KEYS.ACTIVE_JOB, null);
   let jobHistory = loadJsonStorage(STORAGE_KEYS.HISTORY, []);
 
@@ -1169,10 +1403,24 @@
 
   const el = {
     statusDot: $('statusDot'),
+    brandTitle: $('brandTitle'),
     btnTestConn: $('btnTestConn'),
     btnToggleSettings: $('btnToggleSettings'),
     btnCloseSettings: $('btnCloseSettings'),
     settingsPanel: $('settingsPanel'),
+    settingsPanelTitle: $('settingsPanelTitle'),
+    lblWorkflowJsonTitle: $('lblWorkflowJsonTitle'),
+    nodeMappingTitle: $('nodeMappingTitle'),
+    cfgVideoNodesGroup: $('cfgVideoNodesGroup'),
+    cfgImageNodesGroup: $('cfgImageNodesGroup'),
+    cfgSizeNodeId: $('cfgSizeNodeId'),
+    cfgWidthField: $('cfgWidthField'),
+    cfgHeightField: $('cfgHeightField'),
+    cfgStepsNodeId: $('cfgStepsNodeId'),
+    cfgStepsField: $('cfgStepsField'),
+    activeWfJsonBadge: $('activeWfJsonBadge'),
+    wfTabsContainer: $('wfTabsContainer'),
+    refUploadPanel: $('refUploadPanel'),
 
     cfgBaseUrl: $('cfgBaseUrl'),
     cfgWorkflowJson: $('cfgWorkflowJson'),
@@ -1217,6 +1465,8 @@
 
     chkAutoRemoveEmpty: $('chkAutoRemoveEmpty'),
     refUploadList: $('refUploadList'),
+    promptInputSection: $('promptInputSection'),
+    noPromptHint: $('noPromptHint'),
     inputPrompt: $('inputPrompt'),
     negPromptWrapper: $('negPromptWrapper'),
     inputNegPrompt: $('inputNegPrompt'),
@@ -1225,8 +1475,27 @@
     btnAiOptimizePrompt: $('btnAiOptimizePrompt'),
     btnRestoreOriginalPrompt: $('btnRestoreOriginalPrompt'),
 
+    videoParamsGroup: $('videoParamsGroup'),
+    imageParamsGroup: $('imageParamsGroup'),
+    threeDParamsGroup: $('threeDParamsGroup'),
+    turnaroundPrefixCard: $('turnaroundPrefixCard'),
+    chkTurnaroundPrefix: $('chkTurnaroundPrefix'),
+    turnaroundPrefixDesc: $('turnaroundPrefixDesc'),
+    badgeSizeNode: $('badgeSizeNode'),
+    selectImgPreset: $('selectImgPreset'),
+    badgeStepsNode: $('badgeStepsNode'),
+    inputImgSteps: $('inputImgSteps'),
+    inputImgWidth: $('inputImgWidth'),
+    inputImgHeight: $('inputImgHeight'),
+    autoCrop3dCard: $('autoCrop3dCard'),
+    chkAutoCrop3d: $('chkAutoCrop3d'),
+    autoCrop3dDesc: $('autoCrop3dDesc'),
+    input3dCropW: $('input3dCropW'),
+    input3dCropH: $('input3dCropH'),
+    crop3dCalcHint: $('crop3dCalcHint'),
+
     badgeDurationNode: $('badgeDurationNode'),
-    durationPresets: $('durationPresets'),
+    rangeDuration: $('rangeDuration'),
     inputDuration: $('inputDuration'),
     frameCalcHint: $('frameCalcHint'),
 
@@ -1237,6 +1506,10 @@
     badgeLightningNode: $('badgeLightningNode'),
     lightningModeDesc: $('lightningModeDesc'),
     chkLightning: $('chkLightning'),
+
+    outputAudioCard: $('outputAudioCard'),
+    outputAudioDesc: $('outputAudioDesc'),
+    chkOutputAudio: $('chkOutputAudio'),
 
     chkRandomSeed: $('chkRandomSeed'),
     inputSeed: $('inputSeed'),
@@ -1253,6 +1526,9 @@
     outputPanel: $('outputPanel'),
     outputFilenameLabel: $('outputFilenameLabel'),
     outputVideo: $('outputVideo'),
+    outputImage: $('outputImage'),
+    output3dBox: $('output3dBox'),
+    output3dName: $('output3dName'),
     btnDownloadVideo: $('btnDownloadVideo'),
     btnOpenDirect: $('btnOpenDirect'),
 
@@ -1262,30 +1538,169 @@
     btnClearLog: $('btnClearLog')
   };
 
-  // ==================== 工具函式 ====================
-  function initConfig() {
-    const savedV3 = loadJsonStorage(STORAGE_KEYS.CONFIG, null);
-    if (savedV3) {
-      return { ...structuredCloneFallback(DEFAULT_CONFIG), ...savedV3 };
-    }
-    const base = structuredCloneFallback(DEFAULT_CONFIG);
-    const savedV2 = loadJsonStorage(STORAGE_KEYS.LEGACY_V2, null);
-    const savedV1 = loadJsonStorage(STORAGE_KEYS.LEGACY_V1, null);
-    const legacy = savedV2 || savedV1;
-    if (legacy) {
-      if (legacy.baseUrl && legacy.baseUrl !== 'http://100.x.y.z:8188') {
-        base.baseUrl = legacy.baseUrl;
+  // ==================== 多工作流初始化與切換 ====================
+  function initMultiWorkflowState() {
+    const savedGlobal = loadJsonStorage(STORAGE_KEYS.GLOBAL, null);
+    const savedProfiles = loadJsonStorage(STORAGE_KEYS.PROFILES, null);
+
+    if (savedGlobal && savedProfiles) {
+      globalConfig = { ...structuredCloneFallback(DEFAULT_GLOBAL), ...savedGlobal };
+      profiles = structuredCloneFallback(DEFAULT_PROFILES);
+      for (const id of Object.keys(savedProfiles)) {
+        profiles[id] = { ...(profiles[id] || {}), ...savedProfiles[id] };
       }
-      if (Array.isArray(legacy.refSlots) && legacy.refSlots.length > 0) {
-        base.refSlots = legacy.refSlots.map(s => ({ mediaType: 'auto', ...s }));
-        // 若舊設定只有 2 個槽位，補上可選的 Video 1 槽位方便擴充
-        if (base.refSlots.length === 2 && !base.refSlots.some(s => s.fieldName === 'file' || s.fieldName === 'video')) {
-          base.refSlots.push({ id: 'ref_3', label: 'Video 1 (參考影片)', nodeId: '', fieldName: 'file', mediaType: 'video' });
+    } else {
+      globalConfig = structuredCloneFallback(DEFAULT_GLOBAL);
+      profiles = structuredCloneFallback(DEFAULT_PROFILES);
+
+      // 無縫遷移舊版 H3 R2V 設定與 Workflow JSON
+      const legacy = loadJsonStorage(STORAGE_KEYS.CONFIG, null)
+        || loadJsonStorage(STORAGE_KEYS.LEGACY_V2, null)
+        || loadJsonStorage(STORAGE_KEYS.LEGACY_V1, null);
+
+      if (legacy) {
+        if (legacy.baseUrl && legacy.baseUrl !== 'http://100.x.y.z:8188') globalConfig.baseUrl = legacy.baseUrl;
+        if (legacy.geminiApiKey) globalConfig.geminiApiKey = legacy.geminiApiKey;
+        if (legacy.geminiModel) globalConfig.geminiModel = legacy.geminiModel;
+
+        const h3 = profiles.h3_r2v;
+        const copyKeys = [
+          'promptNodeId', 'promptField', 'negNodeId', 'negField',
+          'durationNodeId', 'durationField', 'aspectNodeId', 'aspectField',
+          'lightningNodeId', 'lightningField', 'seedNodeId', 'seedField',
+          'outputNodeId', 'autoRemoveEmptyRefs'
+        ];
+        copyKeys.forEach(k => { if (legacy[k] !== undefined) h3[k] = legacy[k]; });
+        if (Array.isArray(legacy.refSlots) && legacy.refSlots.length > 0) {
+          h3.refSlots = legacy.refSlots.map(s => ({ mediaType: 'auto', ...s }));
         }
       }
+
+      const legacyWf = loadJsonStorage(STORAGE_KEYS.WORKFLOW, null);
+      if (legacyWf) {
+        saveJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + 'h3_r2v', legacyWf);
+      }
+
+      saveJsonStorage(STORAGE_KEYS.GLOBAL, globalConfig);
+      saveJsonStorage(STORAGE_KEYS.PROFILES, profiles);
     }
-    saveJsonStorage(STORAGE_KEYS.CONFIG, base);
-    return base;
+
+    activeProfileId = profiles[globalConfig.activeProfileId] ? globalConfig.activeProfileId : 'h3_r2v';
+    syncConfigPointer();
+    workflowTemplate = loadWorkflowForProfile(activeProfileId);
+  }
+
+  function loadWorkflowForProfile(profileId) {
+    return loadJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + profileId, null);
+  }
+
+  function saveWorkflowForProfile(profileId, wf) {
+    saveJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + profileId, wf);
+  }
+
+  function syncConfigPointer() {
+    config = profiles[activeProfileId];
+    config.baseUrl = globalConfig.baseUrl;
+    config.geminiApiKey = globalConfig.geminiApiKey;
+    config.geminiModel = globalConfig.geminiModel;
+  }
+
+  function saveAllConfigs() {
+    globalConfig.baseUrl = config.baseUrl;
+    globalConfig.geminiApiKey = config.geminiApiKey;
+    globalConfig.geminiModel = config.geminiModel;
+    globalConfig.activeProfileId = activeProfileId;
+    profiles[activeProfileId] = { ...config };
+    saveJsonStorage(STORAGE_KEYS.GLOBAL, globalConfig);
+    saveJsonStorage(STORAGE_KEYS.PROFILES, profiles);
+  }
+
+  function getSlotFileKey(slotId) {
+    return `${activeProfileId}::${slotId}`;
+  }
+
+  function renderWorkflowTabs() {
+    el.wfTabsContainer.innerHTML = '';
+    PROFILE_ORDER.forEach(pid => {
+      const prof = profiles[pid];
+      if (!prof) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wf-tab' + (pid === activeProfileId ? ' active' : '');
+      const hasJson = Boolean(loadWorkflowForProfile(pid));
+      btn.innerHTML = `
+        <span class="wf-tab-icon">${prof.icon}</span>
+        <span>${escapeHtml(prof.name)}</span>
+        <span class="wf-tab-sub">${hasJson ? '✓ ' : ''}${escapeHtml(prof.shortSub)}</span>
+      `;
+      btn.addEventListener('click', () => {
+        if (pid !== activeProfileId) switchProfile(pid);
+      });
+      el.wfTabsContainer.appendChild(btn);
+    });
+  }
+
+  function applyProfileModeUI() {
+    const isVideo = config.type === 'video';
+    const isImage = config.type === 'image';
+    const is3d = config.type === '3d';
+
+    el.brandTitle.textContent = `${config.icon} ${config.name}`;
+    el.settingsPanelTitle.textContent = `⚙ ComfyUI 連線與 ${config.name} 節點設定`;
+    el.lblWorkflowJsonTitle.textContent = `${config.name} API Workflow JSON 模板（由 ComfyUI Export API 匯出）`;
+    el.nodeMappingTitle.textContent = `🧩 ${config.name} 節點 ID 對應區`;
+
+    const nodeCount = workflowTemplate ? Object.keys(workflowTemplate).length : 0;
+    el.activeWfJsonBadge.textContent = workflowTemplate ? `已載入 (${nodeCount} 節點)` : '尚未匯入 JSON';
+    el.activeWfJsonBadge.style.color = workflowTemplate ? 'var(--green)' : 'var(--accent)';
+
+    el.cfgVideoNodesGroup.classList.toggle('hidden', !isVideo);
+    el.cfgImageNodesGroup.classList.toggle('hidden', !isImage);
+    el.videoParamsGroup.classList.toggle('hidden', !isVideo);
+    el.imageParamsGroup.classList.toggle('hidden', !isImage);
+    el.threeDParamsGroup.classList.toggle('hidden', !is3d);
+
+    // 文生圖若未設任何參考槽位，隱藏 Reference 面板保持簡潔
+    const hideRefs = isImage && (!config.refSlots || config.refSlots.length === 0);
+    el.refUploadPanel.classList.toggle('hidden', hideRefs);
+
+    // 3D 多視角若無提示詞節點，隱藏提示詞輸入區
+    const hidePrompt = is3d && !config.promptNodeId;
+    el.promptInputSection.classList.toggle('hidden', hidePrompt);
+    el.noPromptHint.classList.toggle('hidden', !hidePrompt);
+
+    if (isVideo) {
+      el.inputPrompt.placeholder = '輸入中文或英文構想（例如：讓 Picture 1 的主角照著 Video 1 的動作在雨夜街頭轉身），再點下方 AI 轉寫...';
+      el.btnAiOptimizePrompt.textContent = '✨ AI 轉寫 H3 英文提示詞';
+      el.btnGenerate.textContent = '🚀 上傳並生成影片';
+    } else if (isImage) {
+      el.inputPrompt.placeholder = '輸入 2D Q版角色或畫面描述（支援直接輸入中文，例如：2D日系遊戲Q版角色立繪，兩頭身，可愛魔法師少女，純白背景）...';
+      el.btnAiOptimizePrompt.textContent = '✨ AI 優化 Qwen 提示詞';
+      el.btnGenerate.textContent = '🎨 開始生成圖片';
+    } else {
+      el.inputPrompt.placeholder = '選填：輸入 3D 生成輔助提示詞...';
+      el.btnAiOptimizePrompt.textContent = '✨ AI 優化 3D 提示詞';
+      el.btnGenerate.textContent = '🧊 上傳多視角並生成 3D';
+    }
+  }
+
+  function switchProfile(profileId) {
+    if (!profiles[profileId]) return;
+    activeProfileId = profileId;
+    globalConfig.activeProfileId = profileId;
+    saveJsonStorage(STORAGE_KEYS.GLOBAL, globalConfig);
+
+    syncConfigPointer();
+    workflowTemplate = loadWorkflowForProfile(activeProfileId);
+
+    renderWorkflowTabs();
+    populateSettingsUI();
+    renderRefUploadCards();
+    applyProfileModeUI();
+    if (workflowTemplate) {
+      syncControlsFromWorkflow(workflowTemplate);
+    }
+    log(`已切換工作流：${config.icon} ${config.name} (${workflowTemplate ? '已載入 JSON' : '請先至設定匯入 API JSON'})`);
   }
 
   function loadJsonStorage(key, fallback) {
@@ -1349,132 +1764,133 @@
     const m = String(filename || '').match(/\.([a-zA-Z0-9]+)$/);
     return m ? m[1].toUpperCase() : 'FILE';
   }
-  async function detectVideoHasAudio(file, previewUrl) {
-    const videoResult = await new Promise((resolve) => {
-      const v = document.createElement('video');
-      v.muted = true;
-      v.playsInline = true;
-      v.preload = 'auto';
-      v.src = previewUrl;
-
-      let settled = false;
-      const finish = (val) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        try { v.pause(); } catch {}
-        v.removeAttribute('src');
-        v.load();
-        resolve(val);
-      };
-
-      const timer = setTimeout(() => finish(null), 2500);
-
-      v.addEventListener('error', () => finish(null), { once: true });
-
-      v.addEventListener('loadeddata', () => {
-        if (v.audioTracks && v.audioTracks.length > 0) {
-          finish(true);
-          return;
-        }
-        if (typeof v.mozHasAudio === 'boolean') {
-          finish(v.mozHasAudio);
-          return;
-        }
-        if (typeof v.webkitAudioDecodedByteCount === 'number') {
-          if (v.webkitAudioDecodedByteCount > 0) {
-            finish(true);
-            return;
-          }
-          const playPromise = v.play();
-          if (playPromise && typeof playPromise.catch === 'function') {
-            playPromise.catch(() => {});
-          }
-          setTimeout(() => {
-            if (v.webkitAudioDecodedByteCount > 0) {
-              finish(true);
-            } else {
-              finish(false);
-            }
-          }, 300);
-          return;
-        }
-        finish(null);
-      }, { once: true });
-    });
-
-    if (videoResult === true) return true;
-
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (AudioCtx && file && file.size <= 30 * 1024 * 1024) {
-      let ctx = null;
-      try {
-        ctx = new AudioCtx();
-        const buf = await file.arrayBuffer();
-        const decoded = await ctx.decodeAudioData(buf);
-        if (decoded && decoded.numberOfChannels > 0 && decoded.length > 0) {
-          return true;
-        }
-        return false;
-      } catch {
-        return false;
-      } finally {
-        if (ctx) {
-          try { await ctx.close(); } catch {}
-        }
-      }
-    }
-
-    return videoResult;
-  }
 
   // ==================== 自動偵測 JSON 節點 ====================
   function autoDetectNodesFromJson(parsed, silent = false) {
     if (!parsed || typeof parsed !== 'object') return;
     const entries = Object.entries(parsed);
     const detected = [];
+    const wfType = config.type || 'video';
 
-    // 偵測 LoadImage 與 LoadVideo / VHS_LoadVideo
     const imageNodes = [];
     const videoNodes = [];
+    let foundPrompt = false;
+    let foundNeg = false;
+    let foundSeed = false;
+    let foundSize = false;
+    let foundSteps = false;
+    let foundOutput = false;
 
     for (const [id, node] of entries) {
       const cls = node?.class_type || '';
-      const title = (node?._meta?.title || '').toLowerCase();
+      const rawTitle = node?._meta?.title || '';
+      const title = rawTitle.toLowerCase();
+      const inputs = node?.inputs || {};
 
       if (cls === 'LoadImage') {
-        imageNodes.push({ id, fieldName: 'image', title: node?._meta?.title || '' });
-      } else if (cls === 'LoadVideo') {
-        videoNodes.push({ id, fieldName: 'file', title: node?._meta?.title || '' });
-      } else if (cls === 'VHS_LoadVideo') {
-        videoNodes.push({ id, fieldName: 'video', title: node?._meta?.title || '' });
-      } else if (cls === 'PrimitiveStringMultiline' && (title.includes('prompt') || !el.cfgPromptNodeId.value)) {
-        el.cfgPromptNodeId.value = id;
-        el.cfgPromptField.value = 'value';
-        detected.push(`Prompt=${id}`);
-      } else if (cls === 'PrimitiveFloat' && title.includes('duration')) {
-        el.cfgDurationNodeId.value = id;
-        el.cfgDurationField.value = 'value';
-        detected.push(`Duration=${id}`);
-      } else if (cls === 'ResolutionSelector') {
-        el.cfgAspectNodeId.value = id;
-        el.cfgAspectField.value = 'aspect_ratio';
-        detected.push(`Aspect=${id}`);
-      } else if (cls === 'PrimitiveBoolean' && title.includes('lightning')) {
-        el.cfgLightningNodeId.value = id;
-        el.cfgLightningField.value = 'value';
-        detected.push(`Lightning=${id}`);
-      } else if (cls === 'RandomNoise') {
-        el.cfgSeedNodeId.value = id;
-        el.cfgSeedField.value = 'noise_seed';
-        detected.push(`Seed=${id}`);
-      } else if (cls === 'SaveVideo') {
-        el.cfgOutputNodeId.value = id;
-        detected.push(`Output=${id}`);
+        imageNodes.push({ id, fieldName: 'image', title: rawTitle });
+        continue;
+      }
+      if (cls === 'LoadVideo') {
+        videoNodes.push({ id, fieldName: 'file', title: rawTitle });
+        continue;
+      }
+      if (cls === 'VHS_LoadVideo') {
+        videoNodes.push({ id, fieldName: 'video', title: rawTitle });
+        continue;
+      }
+
+      if (wfType === 'video') {
+        if (cls === 'PrimitiveStringMultiline' && (title.includes('prompt') || !foundPrompt)) {
+          el.cfgPromptNodeId.value = id;
+          el.cfgPromptField.value = 'value';
+          foundPrompt = true;
+          detected.push(`Prompt=${id}`);
+        } else if (cls === 'PrimitiveFloat' && title.includes('duration')) {
+          el.cfgDurationNodeId.value = id;
+          el.cfgDurationField.value = 'value';
+          detected.push(`Duration=${id}`);
+        } else if (cls === 'ResolutionSelector') {
+          el.cfgAspectNodeId.value = id;
+          el.cfgAspectField.value = 'aspect_ratio';
+          detected.push(`Aspect=${id}`);
+        } else if (cls === 'PrimitiveBoolean' && title.includes('lightning')) {
+          el.cfgLightningNodeId.value = id;
+          el.cfgLightningField.value = 'value';
+          detected.push(`Lightning=${id}`);
+        } else if (cls === 'RandomNoise') {
+          el.cfgSeedNodeId.value = id;
+          el.cfgSeedField.value = 'noise_seed';
+          foundSeed = true;
+          detected.push(`Seed=${id}`);
+        } else if (cls === 'SaveVideo') {
+          el.cfgOutputNodeId.value = id;
+          foundOutput = true;
+          detected.push(`Output=${id}`);
+        }
+      } else if (wfType === 'image') {
+        const isNeg = title.includes('negative') || title.includes('neg');
+        if ((cls === 'CLIPTextEncode' || cls.includes('QwenImage') || cls === 'PrimitiveStringMultiline') && ('text' in inputs || 'prompt' in inputs || 'value' in inputs)) {
+          const fieldKey = 'prompt' in inputs ? 'prompt' : ('text' in inputs ? 'text' : 'value');
+          if (typeof inputs[fieldKey] === 'string') {
+            if (isNeg && !foundNeg) {
+              el.cfgNegNodeId.value = id;
+              el.cfgNegField.value = fieldKey;
+              foundNeg = true;
+              detected.push(`Neg=${id}.${fieldKey}`);
+            } else if (!isNeg && !foundPrompt) {
+              el.cfgPromptNodeId.value = id;
+              el.cfgPromptField.value = fieldKey;
+              foundPrompt = true;
+              detected.push(`Prompt=${id}.${fieldKey}`);
+            }
+          }
+        }
+        if (!foundSize && typeof inputs.width === 'number' && typeof inputs.height === 'number') {
+          el.cfgSizeNodeId.value = id;
+          el.cfgWidthField.value = 'width';
+          el.cfgHeightField.value = 'height';
+          foundSize = true;
+          detected.push(`Size=${id}`);
+        }
+        if (!foundSteps && typeof inputs.steps === 'number') {
+          el.cfgStepsNodeId.value = id;
+          el.cfgStepsField.value = 'steps';
+          foundSteps = true;
+          detected.push(`Steps=${id}`);
+        }
+        if (!foundSeed && (typeof inputs.noise_seed === 'number' || typeof inputs.seed === 'number')) {
+          const seedKey = typeof inputs.noise_seed === 'number' ? 'noise_seed' : 'seed';
+          el.cfgSeedNodeId.value = id;
+          el.cfgSeedField.value = seedKey;
+          foundSeed = true;
+          detected.push(`Seed=${id}.${seedKey}`);
+        }
+        if (!foundOutput && (cls === 'SaveImage' || cls === 'PreviewImage')) {
+          el.cfgOutputNodeId.value = id;
+          foundOutput = true;
+          detected.push(`Output=${id}`);
+        }
+      } else if (wfType === '3d') {
+        if (!foundSeed && (typeof inputs.noise_seed === 'number' || typeof inputs.seed === 'number')) {
+          const seedKey = typeof inputs.noise_seed === 'number' ? 'noise_seed' : 'seed';
+          el.cfgSeedNodeId.value = id;
+          el.cfgSeedField.value = seedKey;
+          foundSeed = true;
+          detected.push(`Seed=${id}.${seedKey}`);
+        }
+        if (/SaveGLB|SaveMesh|Preview3D|Save3D|Export.*3D|Tripo|Hunyuan3D|Pixal3D|TRELLIS/i.test(cls)) {
+          el.cfgOutputNodeId.value = id;
+          foundOutput = true;
+          detected.push(`3DOutput=${id}`);
+        } else if (!foundOutput && cls === 'SaveImage') {
+          el.cfgOutputNodeId.value = id;
+          detected.push(`ImgOutput=${id}`);
+        }
       }
     }
 
-    if (imageNodes.length > 0 || videoNodes.length > 0) {
+    if (wfType === 'video' && (imageNodes.length > 0 || videoNodes.length > 0)) {
       const newSlots = [];
       imageNodes.forEach((imgN, i) => {
         newSlots.push({
@@ -1507,10 +1923,42 @@
       }
       config.refSlots = newSlots;
       renderRefSlotConfigs();
+    } else if (wfType === '3d' && imageNodes.length > 0) {
+      if (imageNodes.length === 1) {
+        const imgN = imageNodes[0];
+        config.refSlots = [{
+          id: 'mv_sheet_' + imgN.id,
+          label: imgN.title || '四視圖大圖 (2112×896)',
+          nodeId: imgN.id,
+          fieldName: imgN.fieldName,
+          mediaType: 'image'
+        }];
+        detected.push(`Sheet=${imgN.id}`);
+      } else {
+        const viewNames = ['Front 正面', 'Left 左側', 'Back 背面', 'Right 右側'];
+        config.refSlots = imageNodes.map((imgN, i) => ({
+          id: 'mv_img_' + imgN.id,
+          label: imgN.title || `視角 ${i + 1} (${viewNames[i] || '多視角'})`,
+          nodeId: imgN.id,
+          fieldName: imgN.fieldName,
+          mediaType: 'image'
+        }));
+        imageNodes.forEach((imgN, i) => detected.push(`View${i + 1}=${imgN.id}`));
+      }
+      renderRefSlotConfigs();
+    } else if (wfType === 'image') {
+      config.refSlots = imageNodes.map((imgN, i) => ({
+        id: 't2i_img_' + imgN.id,
+        label: imgN.title || `參考圖 ${i + 1}`,
+        nodeId: imgN.id,
+        fieldName: imgN.fieldName,
+        mediaType: 'image'
+      }));
+      renderRefSlotConfigs();
     }
 
     if (!silent) {
-      log(`自動偵測完成：${detected.length ? detected.join(', ') : '未發現可更新節點'}（請按「儲存所有設定」套用）`);
+      log(`[${config.name}] 自動偵測完成：${detected.length ? detected.join(', ') : '未發現可更新節點'}（請按「儲存所有設定」套用）`);
     }
   }
 
@@ -1606,87 +2054,6 @@
 
     return Array.from(toRemove);
   }
-  function pruneVideoAudioLinks(workflow, skipAudioNodeIds) {
-    const loaderIds = new Set(skipAudioNodeIds.map(String));
-    const audioSourcePairs = new Set();
-    const audioSourceIds = new Set(loaderIds);
-
-    for (const id of loaderIds) {
-      const cls = workflow[id]?.class_type || '';
-      if (cls === 'VHS_LoadVideo') {
-        audioSourcePairs.add(`${id}:2`);
-      }
-    }
-
-    for (const [nodeId, node] of Object.entries(workflow)) {
-      if (node?.class_type === 'GetVideoComponents' && Array.isArray(node.inputs?.video)) {
-        const srcId = String(node.inputs.video[0]);
-        if (loaderIds.has(srcId)) {
-          audioSourceIds.add(String(nodeId));
-          audioSourcePairs.add(`${nodeId}:1`);
-        }
-      }
-    }
-
-    const removedDetails = [];
-    const orphanedAudioNodes = new Set();
-
-    const COLLECTOR_CLASSES = new Set([
-      'MiniMaxH3ReferenceToVideo',
-      'SamplerCustomAdvanced',
-      'KSampler',
-      'KSamplerAdvanced',
-      'SaveVideo',
-      'VHS_VideoCombine',
-      'CreateVideo'
-    ]);
-
-    for (const [nodeId, node] of Object.entries(workflow)) {
-      if (!node?.inputs) continue;
-      const isCollector = COLLECTOR_CLASSES.has(node.class_type) ||
-        Object.keys(node.inputs).some(k => k.startsWith('ref_images.') || k.startsWith('ref_videos.') || k.startsWith('ref_video_audios.'));
-
-      for (const [inputKey, inputVal] of Object.entries(node.inputs)) {
-        if (!Array.isArray(inputVal) || inputVal.length < 2) continue;
-        const srcId = String(inputVal[0]);
-        const outIdx = Number(inputVal[1]);
-        const isAudioKey = inputKey.toLowerCase().includes('audio');
-        const matchesPair = audioSourcePairs.has(`${srcId}:${outIdx}`);
-        const matchesSourceByKey = audioSourceIds.has(srcId) && isAudioKey;
-
-        if (matchesPair || matchesSourceByKey) {
-          delete node.inputs[inputKey];
-          removedDetails.push(`節點${nodeId}.${inputKey}`);
-          if (!isCollector && isAudioKey) {
-            orphanedAudioNodes.add(String(nodeId));
-          }
-        }
-      }
-    }
-
-    if (orphanedAudioNodes.size > 0) {
-      for (const id of orphanedAudioNodes) {
-        delete workflow[id];
-      }
-      for (const [nodeId, node] of Object.entries(workflow)) {
-        if (!node?.inputs) continue;
-        for (const [inputKey, inputVal] of Object.entries(node.inputs)) {
-          if (Array.isArray(inputVal) && inputVal.length >= 2 && orphanedAudioNodes.has(String(inputVal[0]))) {
-            delete node.inputs[inputKey];
-            removedDetails.push(`節點${nodeId}.${inputKey}`);
-          }
-        }
-      }
-    }
-
-    for (const node of Object.values(workflow)) {
-      if (!node?.inputs) continue;
-      compactAutogrowInputs(node.inputs, 'ref_video_audios.', 'ref_video_audio_');
-      compactAutogrowInputs(node.inputs, '', 'ref_video_audio_');
-    }
-
-    return removedDetails;
-  }
 
   // ==================== 主畫面參數 UI 互動 ====================
   function updateDurationUI(secValue) {
@@ -1695,14 +2062,13 @@
       const rawFrames = Math.max(5, Math.round(sec * 24));
       const alignedFrames = rawFrames + (5 - (rawFrames % 17)) % 17;
       el.frameCalcHint.textContent = `對齊步長：約 ${alignedFrames} 幀 @ 24fps`;
+      if (el.rangeDuration) {
+        const clamped = Math.max(3, Math.min(20, sec));
+        el.rangeDuration.value = String(clamped);
+      }
     } else {
       el.frameCalcHint.textContent = '請輸入大於 0 的秒數';
     }
-
-    el.durationPresets.querySelectorAll('.preset-pill').forEach(btn => {
-      const btnSec = parseFloat(btn.dataset.sec);
-      btn.classList.toggle('active', !Number.isNaN(sec) && Math.abs(btnSec - sec) < 0.01);
-    });
   }
 
   function updateLightningUI() {
@@ -1713,16 +2079,68 @@
       : '目前：關閉（20 步完整品質採樣）';
   }
 
-  function syncControlsFromWorkflow(wf) {
-    if (!wf || typeof wf !== 'object') return;
-    if (config.durationNodeId && wf[config.durationNodeId]?.inputs) {
-      const val = wf[config.durationNodeId].inputs[config.durationField || 'value'];
-      if (typeof val === 'number') {
-        el.inputDuration.value = val;
-        updateDurationUI(val);
+  function updateOutputAudioUI() {
+    const enabled = el.chkOutputAudio.checked;
+    el.outputAudioCard.classList.toggle('active', enabled);
+    el.outputAudioDesc.textContent = enabled
+      ? '目前：開啟（保留節點 130 音軌，輸出含聲音影片）'
+      : '目前：關閉（送出時自動拔除節點 130 音軌）';
+  }
+
+  function updateTurnaroundPrefixUI() {
+    const enabled = el.chkTurnaroundPrefix.checked;
+    el.turnaroundPrefixCard.classList.toggle('active', enabled);
+    el.turnaroundPrefixDesc.textContent = enabled
+      ? '目前：開啟（送出時自動在開頭加上正/左/背/右四等份指令）'
+      : '目前：關閉（僅送出下方輸入框的原始提示詞）';
+  }
+
+  function updateAutoCrop3dUI() {
+    const enabled = el.chkAutoCrop3d.checked;
+    el.autoCrop3dCard.classList.toggle('active', enabled);
+    el.autoCrop3dDesc.textContent = enabled
+      ? '目前：開啟（依下方大圖尺寸自動覆寫 4 顆裁切節點）'
+      : '目前：關閉（沿用 API JSON 內原本的裁切座標）';
+
+    const w = parseInt(el.input3dCropW.value, 10) || 2112;
+    const h = parseInt(el.input3dCropH.value, 10) || 896;
+    const sliceW = Math.floor(w / 4);
+    el.crop3dCalcHint.textContent = `每格裁切：${sliceW} × ${h}（X = 0, ${sliceW}, ${sliceW * 2}, ${sliceW * 3}｜Y = 0）`;
+  }
+
+  function apply3dFourSliceCrops(workflow, totalW, totalH) {
+    const cropNodes = [];
+    for (const [id, node] of Object.entries(workflow)) {
+      const inputs = node?.inputs;
+      if (!inputs) continue;
+      if (
+        typeof inputs.x === 'number' &&
+        typeof inputs.y === 'number' &&
+        typeof inputs.width === 'number' &&
+        typeof inputs.height === 'number'
+      ) {
+        cropNodes.push({ id, node, origX: inputs.x });
       }
     }
-    if (config.aspectNodeId && wf[config.aspectNodeId]?.inputs) {
+    if (cropNodes.length === 0) return [];
+
+    cropNodes.sort((a, b) => a.origX - b.origX);
+    const count = cropNodes.length;
+    const sliceW = Math.floor(totalW / count);
+
+    cropNodes.forEach((item, idx) => {
+      item.node.inputs.x = idx * sliceW;
+      item.node.inputs.y = 0;
+      item.node.inputs.width = sliceW;
+      item.node.inputs.height = totalH;
+    });
+
+    return cropNodes.map((item, idx) => `#${item.id}(x=${idx * sliceW},w=${sliceW},h=${totalH})`);
+  }
+
+  function syncControlsFromWorkflow(wf) {
+    if (!wf || typeof wf !== 'object') return;
+    if (config.type === 'video' && config.aspectNodeId && wf[config.aspectNodeId]?.inputs) {
       const ratio = wf[config.aspectNodeId].inputs[config.aspectField || 'aspect_ratio'];
       if (ratio) {
         const exists = Array.from(el.selectAspectRatio.options).some(opt => opt.value === ratio);
@@ -1732,14 +2150,12 @@
           opt.textContent = ratio;
           el.selectAspectRatio.appendChild(opt);
         }
-        el.selectAspectRatio.value = ratio;
       }
     }
-    if (config.lightningNodeId && wf[config.lightningNodeId]?.inputs) {
-      const flag = wf[config.lightningNodeId].inputs[config.lightningField || 'value'];
-      if (typeof flag === 'boolean') {
-        el.chkLightning.checked = flag;
-        updateLightningUI();
+    if (config.type === 'image') {
+      if (config.stepsNodeId && wf[config.stepsNodeId]?.inputs) {
+        const st = wf[config.stepsNodeId].inputs[config.stepsField || 'steps'];
+        if (typeof st === 'number') el.inputImgSteps.value = st;
       }
     }
   }
@@ -1751,7 +2167,7 @@
     el.cfgGeminiApiKey.value = config.geminiApiKey || '';
     el.cfgGeminiModel.value = config.geminiModel || 'gemini-3.5-flash-lite';
     syncGeminiModelUI(config.geminiModel || 'gemini-3.5-flash-lite');
-    el.cfgPromptField.value = config.promptField || 'value';
+    el.cfgPromptField.value = config.promptField || 'text';
     el.cfgNegNodeId.value = config.negNodeId || '';
     el.cfgNegField.value = config.negField || 'text';
     el.cfgDurationNodeId.value = config.durationNodeId || '';
@@ -1760,32 +2176,42 @@
     el.cfgAspectField.value = config.aspectField || 'aspect_ratio';
     el.cfgLightningNodeId.value = config.lightningNodeId || '';
     el.cfgLightningField.value = config.lightningField || 'value';
+    el.cfgSizeNodeId.value = config.sizeNodeId || '';
+    el.cfgWidthField.value = config.widthField || 'width';
+    el.cfgHeightField.value = config.heightField || 'height';
+    el.cfgStepsNodeId.value = config.stepsNodeId || '';
+    el.cfgStepsField.value = config.stepsField || 'steps';
     el.cfgSeedNodeId.value = config.seedNodeId || '';
-    el.cfgSeedField.value = config.seedField || 'noise_seed';
+    el.cfgSeedField.value = config.seedField || 'seed';
     el.cfgOutputNodeId.value = config.outputNodeId || '';
     el.chkAutoRemoveEmpty.checked = config.autoRemoveEmptyRefs !== false;
 
     el.badgeDurationNode.textContent = config.durationNodeId ? `ID:${config.durationNodeId}` : '未設ID';
     el.badgeAspectNode.textContent = config.aspectNodeId ? `ID:${config.aspectNodeId}` : '未設ID';
     el.badgeLightningNode.textContent = config.lightningNodeId ? `ID:${config.lightningNodeId}` : '未設ID';
+    el.badgeSizeNode.textContent = config.sizeNodeId ? `ID:${config.sizeNodeId}` : '未設ID';
+    el.badgeStepsNode.textContent = config.stepsNodeId ? `ID:${config.stepsNodeId}` : '未設ID';
 
     if (workflowTemplate) {
       el.cfgWorkflowJson.value = JSON.stringify(workflowTemplate, null, 2);
       const count = Object.keys(workflowTemplate).length;
-      el.workflowStatus.textContent = `已載入 API JSON（共 ${count} 個節點）`;
+      el.workflowStatus.textContent = `已載入 ${config.name} API JSON（共 ${count} 個節點）`;
     } else {
       el.cfgWorkflowJson.value = '';
-      el.workflowStatus.textContent = '尚未載入 Workflow JSON';
+      el.workflowStatus.textContent = `尚未載入 ${config.name} 的 Workflow JSON`;
     }
 
+    el.nodeScannerBox.classList.add('hidden');
     renderRefSlotConfigs();
     el.negPromptWrapper.classList.toggle('hidden', !config.negNodeId);
   }
 
   function renderRefSlotConfigs() {
     el.refSlotsConfigContainer.innerHTML = '';
-    if (!Array.isArray(config.refSlots) || config.refSlots.length === 0) {
-      config.refSlots = [{ id: 'ref_1', label: 'Picture 1 (主參考圖)', nodeId: '137', fieldName: 'image', mediaType: 'auto' }];
+    if (!Array.isArray(config.refSlots)) config.refSlots = [];
+    if (config.refSlots.length === 0) {
+      el.refSlotsConfigContainer.innerHTML = '<div class="hint" style="margin-bottom:8px;">目前無參考圖槽位（文生圖可直接略過，需要時點上方「+ 新增參考槽位」）。</div>';
+      return;
     }
 
     config.refSlots.forEach((slot, idx) => {
@@ -1822,10 +2248,6 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.dataset.idx);
         syncRefSlotInputsToMemory();
-        if (config.refSlots.length <= 1) {
-          alert('至少保留一個 Reference 槽位（未選檔時會自動略過）。');
-          return;
-        }
         config.refSlots.splice(idx, 1);
         renderRefSlotConfigs();
       });
@@ -1858,7 +2280,8 @@
     const autoRemove = el.chkAutoRemoveEmpty.checked;
 
     (config.refSlots || []).forEach(slot => {
-      const selected = selectedRefFiles[slot.id];
+      const slotKey = getSlotFileKey(slot.id);
+      const selected = selectedRefFiles[slotKey];
       const hasNodeId = Boolean(slot.nodeId);
       const nodeExistsInJson = hasNodeId && Boolean(workflowTemplate?.[slot.nodeId]);
       const defaultFileInJson = (nodeExistsInJson && workflowTemplate[slot.nodeId]?.inputs?.[slot.fieldName || 'image']) || '';
@@ -1918,32 +2341,11 @@
         ? '🎬 選擇影片'
         : (slot.mediaType === 'image' ? '📷 選擇圖片' : '📂 選圖 / 影片');
 
-      let audioControlsHtml = '';
-      if (selected && selected.isVideo) {
-        const audioBadgeMap = {
-          checking: { cls: '', text: '⏳ 偵測音軌...' },
-          has_audio: { cls: 'has-audio', text: '🔊 含音軌' },
-          no_audio: { cls: 'no-audio', text: '🔇 無音軌(自動跳過)' },
-          unknown: { cls: '', text: '❓ 音軌未明(預設跳過)' }
-        };
-        const badge = audioBadgeMap[selected.audioStatus || 'checking'] || audioBadgeMap.unknown;
-        audioControlsHtml = `
-          <div class="ref-audio-row">
-            <span class="audio-pill ${badge.cls}">${badge.text}</span>
-            <label class="checkbox-label ref-audio-toggle" title="取消勾選時，送出任務將自動斷開此影片音軌連線，避免無聲影片報錯">
-              <input type="checkbox" class="chk-ref-audio" ${selected.includeAudio ? 'checked' : ''} />
-              帶入原音
-            </label>
-          </div>
-        `;
-      }
-
       card.innerHTML = `
         <div class="ref-thumb">${thumbHtml}</div>
         <div class="ref-info">
           <div class="ref-title">${escapeHtml(slot.label)} ${nodeTag}</div>
           <div class="${statusClass}">${statusLine}</div>
-          ${audioControlsHtml}
           <div class="ref-actions">
             <button type="button" class="btn-sm btn-pick-ref">${pickBtnLabel}</button>
             ${selected ? `<button type="button" class="btn-sm btn-clear-ref">清除</button>` : ''}
@@ -1952,71 +2354,37 @@
         </div>
       `;
 
-      const audioChk = card.querySelector('.chk-ref-audio');
-      if (audioChk && selected) {
-        audioChk.addEventListener('change', () => {
-          selected.includeAudio = audioChk.checked;
-          selected.audioManualOverride = true;
-          log(`參考影片 [${slot.label}] 手動設定：${audioChk.checked ? '帶入原音' : '跳過音軌'}`);
-        });
-      }
-
       const fileInput = card.querySelector('.file-ref-input');
       card.querySelector('.btn-pick-ref').addEventListener('click', () => fileInput.click());
 
       fileInput.addEventListener('change', (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
-        if (selectedRefFiles[slot.id]?.previewUrl) {
-          URL.revokeObjectURL(selectedRefFiles[slot.id].previewUrl);
+        if (selectedRefFiles[slotKey]?.previewUrl) {
+          URL.revokeObjectURL(selectedRefFiles[slotKey].previewUrl);
         }
         const isVid = isVideoFile(file);
         const extLabel = getFileExtLabel(file.name);
-        const entry = {
+        selectedRefFiles[slotKey] = {
           file,
           previewUrl: URL.createObjectURL(file),
           isVideo: isVid,
-          extLabel,
-          audioStatus: isVid ? 'checking' : 'none',
-          includeAudio: false,
-          audioManualOverride: false,
-          audioDetectPromise: null
+          extLabel
         };
-        selectedRefFiles[slot.id] = entry;
         const sizeLabel = file.size >= 1024 * 1024
           ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
           : `${Math.round(file.size / 1024)} KB`;
         log(`已選擇${isVid ? '參考影片' : '參考圖'} [${slot.label}]: ${file.name} (${sizeLabel})`);
         renderRefUploadCards();
-
-        if (isVid) {
-          entry.audioDetectPromise = detectVideoHasAudio(file, entry.previewUrl).then((hasAudio) => {
-            if (selectedRefFiles[slot.id] !== entry) return;
-            if (hasAudio === true) {
-              entry.audioStatus = 'has_audio';
-              if (!entry.audioManualOverride) entry.includeAudio = true;
-              log(`音軌偵測 [${slot.label}]: 偵測到音軌（預設帶入原音）`);
-            } else if (hasAudio === false) {
-              entry.audioStatus = 'no_audio';
-              if (!entry.audioManualOverride) entry.includeAudio = false;
-              log(`音軌偵測 [${slot.label}]: 未偵測到音軌（送出時將自動跳過音訊）`);
-            } else {
-              entry.audioStatus = 'unknown';
-              if (!entry.audioManualOverride) entry.includeAudio = false;
-              log(`音軌偵測 [${slot.label}]: 無法確認音軌（預設跳過音訊，可手動勾選「帶入原音」）`, 'WARN');
-            }
-            renderRefUploadCards();
-          });
-        }
       });
 
       const clearBtn = card.querySelector('.btn-clear-ref');
       if (clearBtn) {
         clearBtn.addEventListener('click', () => {
-          if (selectedRefFiles[slot.id]?.previewUrl) {
-            URL.revokeObjectURL(selectedRefFiles[slot.id].previewUrl);
+          if (selectedRefFiles[slotKey]?.previewUrl) {
+            URL.revokeObjectURL(selectedRefFiles[slotKey].previewUrl);
           }
-          delete selectedRefFiles[slot.id];
+          delete selectedRefFiles[slotKey];
           renderRefUploadCards();
         });
       }
@@ -2073,7 +2441,7 @@
 
     if (saveNow) {
       config.geminiModel = cleanModel;
-      saveJsonStorage(STORAGE_KEYS.CONFIG, config);
+      saveAllConfigs();
     }
   }
 
@@ -2255,30 +2623,39 @@
       return;
     }
     if (!workflowTemplate) {
-      alert('請先於設定中載入 H3 R2V 的 API Workflow JSON。');
+      alert(`請先於設定中載入「${config.name}」的 API Workflow JSON。`);
       el.settingsPanel.classList.remove('hidden');
       return;
     }
 
     const promptText = el.inputPrompt.value.trim();
-    if (!promptText) {
-      alert('請輸入影片提示詞。');
-      return;
-    }
-
     const payloadWorkflow = structuredCloneFallback(workflowTemplate);
 
-    // 1. 注入正向提示詞（節點 138）
-    if (!config.promptNodeId) {
-      alert('請先設定「正向提示詞 節點 ID」。');
+    // 1. 注入正向提示詞（有設定節點 ID 時才注入；3D 多視角若無提示詞節點則自動略過）
+    let finalPromptText = promptText;
+    if (config.type === 'image' && el.chkTurnaroundPrefix.checked && promptText) {
+      if (!promptText.includes('角色設定四視圖')) {
+        finalPromptText = `${TURNAROUND_PROMPT_PREFIX}\n${promptText}`;
+      }
+    }
+
+    if (config.promptNodeId) {
+      if (!finalPromptText && config.type !== '3d') {
+        alert('請輸入提示詞。');
+        return;
+      }
+      if (!payloadWorkflow[config.promptNodeId]?.inputs) {
+        alert(`在 JSON 中找不到正向提示詞節點 ID: ${config.promptNodeId}`);
+        return;
+      }
+      if (finalPromptText) {
+        payloadWorkflow[config.promptNodeId].inputs[config.promptField || 'text'] = finalPromptText;
+      }
+    } else if (config.type !== '3d') {
+      alert('請先設定「正向提示詞 節點 ID」（可點擊設定中的「⚡ 自動偵測節點」）。');
       el.settingsPanel.classList.remove('hidden');
       return;
     }
-    if (!payloadWorkflow[config.promptNodeId]?.inputs) {
-      alert(`在 JSON 中找不到正向提示詞節點 ID: ${config.promptNodeId}`);
-      return;
-    }
-    payloadWorkflow[config.promptNodeId].inputs[config.promptField || 'value'] = promptText;
 
     // 2. 選填：負向提示詞
     const negText = el.inputNegPrompt.value.trim();
@@ -2286,26 +2663,52 @@
       payloadWorkflow[config.negNodeId].inputs[config.negField || 'text'] = negText;
     }
 
-    // 3. 注入影片秒數（節點 132）
-    const durationVal = parseFloat(el.inputDuration.value);
-    if (Number.isNaN(durationVal) || durationVal <= 0) {
-      alert('請輸入有效的影片秒數（大於 0）。');
-      return;
-    }
-    if (config.durationNodeId && payloadWorkflow[config.durationNodeId]?.inputs) {
-      payloadWorkflow[config.durationNodeId].inputs[config.durationField || 'value'] = durationVal;
-    }
-
-    // 4. 注入畫面比例（節點 115）
-    const aspectVal = el.selectAspectRatio.value;
-    if (config.aspectNodeId && payloadWorkflow[config.aspectNodeId]?.inputs) {
-      payloadWorkflow[config.aspectNodeId].inputs[config.aspectField || 'aspect_ratio'] = aspectVal;
-    }
-
-    // 5. 注入 Lightning 4 步加速開關（節點 146）
-    const lightningVal = Boolean(el.chkLightning.checked);
-    if (config.lightningNodeId && payloadWorkflow[config.lightningNodeId]?.inputs) {
-      payloadWorkflow[config.lightningNodeId].inputs[config.lightningField || 'value'] = lightningVal;
+    // 3. 依工作流類型注入專屬參數
+    let paramLogSummary = '';
+    if (config.type === 'video') {
+      const durationVal = parseFloat(el.inputDuration.value);
+      if (Number.isNaN(durationVal) || durationVal <= 0) {
+        alert('請輸入有效的影片秒數（大於 0）。');
+        return;
+      }
+      if (config.durationNodeId && payloadWorkflow[config.durationNodeId]?.inputs) {
+        payloadWorkflow[config.durationNodeId].inputs[config.durationField || 'value'] = durationVal;
+      }
+      const aspectVal = el.selectAspectRatio.value;
+      if (config.aspectNodeId && payloadWorkflow[config.aspectNodeId]?.inputs) {
+        payloadWorkflow[config.aspectNodeId].inputs[config.aspectField || 'aspect_ratio'] = aspectVal;
+      }
+      const lightningVal = Boolean(el.chkLightning.checked);
+      if (config.lightningNodeId && payloadWorkflow[config.lightningNodeId]?.inputs) {
+        payloadWorkflow[config.lightningNodeId].inputs[config.lightningField || 'value'] = lightningVal;
+      }
+      paramLogSummary = `秒數=${durationVal}s | 比例=${aspectVal} | Lightning=${lightningVal ? 'ON(4步)' : 'OFF(20步)'}`;
+    } else if (config.type === 'image') {
+      const imgW = parseInt(el.inputImgWidth.value, 10) || 2112;
+      const imgH = parseInt(el.inputImgHeight.value, 10) || 896;
+      const imgSteps = parseInt(el.inputImgSteps.value, 10);
+      if (config.sizeNodeId && payloadWorkflow[config.sizeNodeId]?.inputs) {
+        payloadWorkflow[config.sizeNodeId].inputs[config.widthField || 'width'] = imgW;
+        payloadWorkflow[config.sizeNodeId].inputs[config.heightField || 'height'] = imgH;
+      }
+      if (config.stepsNodeId && !Number.isNaN(imgSteps) && imgSteps > 0 && payloadWorkflow[config.stepsNodeId]?.inputs) {
+        payloadWorkflow[config.stepsNodeId].inputs[config.stepsField || 'steps'] = imgSteps;
+      }
+      paramLogSummary = `解析度=${imgW}x${imgH} | 四視圖前綴=${el.chkTurnaroundPrefix.checked ? 'ON' : 'OFF'}` + (config.stepsNodeId && imgSteps ? ` | Steps=${imgSteps}` : '');
+    } else {
+      if (el.chkAutoCrop3d.checked) {
+        const cropW = parseInt(el.input3dCropW.value, 10) || 2112;
+        const cropH = parseInt(el.input3dCropH.value, 10) || 896;
+        const updatedCrops = apply3dFourSliceCrops(payloadWorkflow, cropW, cropH);
+        if (updatedCrops.length > 0) {
+          log(`已自動套用 ${updatedCrops.length} 組四等份裁切：${updatedCrops.join(', ')}`);
+          paramLogSummary = `模式=3D四視圖自動裁切(${cropW}x${cropH} -> ${Math.floor(cropW / updatedCrops.length)}x${cropH})`;
+        } else {
+          paramLogSummary = '模式=3D 多視角生成（未偵測到裁切節點）';
+        }
+      } else {
+        paramLogSummary = '模式=3D 多視角生成（沿用模板裁切）';
+      }
     }
 
     // 6. 注入 Seed（節點 129）
@@ -2327,11 +2730,10 @@
     try {
       const autoRemove = el.chkAutoRemoveEmpty.checked;
       const unselectedNodeIds = [];
-      const skipAudioNodeIds = [];
 
       // 7. 處理所有 Reference 槽位：有選檔就上傳並替換；沒選檔且開啟自動移除則加入修剪名單
       for (const slot of (config.refSlots || [])) {
-        const picked = selectedRefFiles[slot.id];
+        const picked = selectedRefFiles[getSlotFileKey(slot.id)];
 
         if (!picked) {
           if (autoRemove && slot.nodeId && payloadWorkflow[slot.nodeId]) {
@@ -2345,16 +2747,6 @@
         }
         if (!payloadWorkflow[slot.nodeId]?.inputs) {
           throw new Error(`在 JSON 中找不到參考槽位節點 ID: ${slot.nodeId}`);
-        }
-
-        if (picked.isVideo) {
-          if (picked.audioStatus === 'checking' && picked.audioDetectPromise) {
-            setProgress(`正在偵測參考影片音軌：${slot.label}...`, null, true);
-            await picked.audioDetectPromise;
-          }
-          if (!picked.includeAudio) {
-            skipAudioNodeIds.push(slot.nodeId);
-          }
         }
 
         const kindText = picked.isVideo ? '參考影片' : '參考圖';
@@ -2372,17 +2764,31 @@
         log(`已自動移除未選檔參考節點（含連帶轉接節點）：${prunedAll.join(', ')}`);
       }
 
-      // 8.5 若有參考影片無音軌或手動取消「帶入原音」，自動斷開音訊連線
-      if (skipAudioNodeIds.length > 0) {
-        const removedAudioInfo = pruneVideoAudioLinks(payloadWorkflow, skipAudioNodeIds);
-        if (removedAudioInfo.length > 0) {
-          log(`已自動跳過參考影片音軌連線：${removedAudioInfo.join(', ')}`);
-        } else {
-          log(`參考影片已設為跳過音軌（節點 ${skipAudioNodeIds.join(', ')} 未連接音訊輸入）`);
+      // 8.5 輸出音軌開關（僅影片模式套用）
+      if (config.type === 'video') {
+        const outputAudioVal = Boolean(el.chkOutputAudio.checked);
+        if (!outputAudioVal) {
+          let detachedNodeId = null;
+          if (payloadWorkflow['130']?.inputs && 'audio' in payloadWorkflow['130'].inputs) {
+            delete payloadWorkflow['130'].inputs.audio;
+            detachedNodeId = '130';
+          } else {
+            for (const [nid, node] of Object.entries(payloadWorkflow)) {
+              if (node?.class_type === 'CreateVideo' && node.inputs && 'audio' in node.inputs) {
+                delete node.inputs.audio;
+                detachedNodeId = nid;
+                break;
+              }
+            }
+          }
+          if (detachedNodeId) {
+            log(`輸出音軌已關閉：自動拔除節點 ${detachedNodeId} (CreateVideo) 的 audio 連線。`);
+          }
         }
+        paramLogSummary += ` | 輸出音軌=${outputAudioVal ? 'ON' : 'OFF'}`;
       }
 
-      log(`參數套用：秒數=${durationVal}s | 比例=${aspectVal} | Lightning=${lightningVal ? 'ON(4步)' : 'OFF(20步)'} | Seed=${seedVal}`);
+      log(`[${config.name}] 參數套用：${paramLogSummary} | Seed=${seedVal}`);
 
       // 9. 建立 WebSocket 監聽進度
       connectWebSocket();
@@ -2409,7 +2815,10 @@
       const promptId = resData.prompt_id;
       activeJob = {
         promptId,
-        promptText,
+        promptText: promptText || `[${config.name}] 多視角生成任務`,
+        profileId: activeProfileId,
+        profileName: config.name,
+        profileType: config.type,
         createdAt: new Date().toISOString()
       };
       saveJsonStorage(STORAGE_KEYS.ACTIVE_JOB, activeJob);
@@ -2537,19 +2946,24 @@
         return;
       }
 
-      const mediaFile = extractVideoFromOutputs(record.outputs, config.outputNodeId);
+      const jobProfileType = activeJob?.profileType || config.type || 'video';
+      const preferredOutId = (activeJob?.profileId && profiles[activeJob.profileId]?.outputNodeId) || config.outputNodeId;
+      const mediaFile = extractMediaFromOutputs(record.outputs, preferredOutId, jobProfileType);
       if (mediaFile) {
         stopPolling();
-        const videoUrl = buildViewUrl(baseUrl, mediaFile);
-        showVideoOutput(videoUrl, mediaFile.filename);
-        setProgress('影片生成完成！', 100, false);
+        const mediaUrl = buildViewUrl(baseUrl, mediaFile);
+        showMediaOutput(mediaUrl, mediaFile.filename, mediaFile.mediaKind);
+        const doneLabel = mediaFile.mediaKind === '3d' ? '3D 模型' : (mediaFile.mediaKind === 'image' ? '圖片' : '影片');
+        setProgress(`${doneLabel}生成完成！`, 100, false);
         el.activeNodeText.textContent = '已完成';
         setDot('online');
-        log(`成功取得影片：${mediaFile.filename}`);
+        log(`成功取得${doneLabel}：${mediaFile.filename}`);
 
         addJobToHistory({
           promptId,
           promptText: activeJob?.promptText || '(歷史任務)',
+          profileName: activeJob?.profileName || config.name,
+          mediaKind: mediaFile.mediaKind,
           filename: mediaFile.filename,
           subfolder: mediaFile.subfolder || '',
           type: mediaFile.type || 'output',
@@ -2559,7 +2973,7 @@
       } else if (record.status?.completed) {
         stopPolling();
         setDot('online');
-        setProgress('任務已完成，但未偵測到影片輸出節點', 100, false);
+        setProgress('任務已完成，但未偵測到媒體輸出節點', 100, false);
         log(`任務 ${promptId} 已完成，outputs 內容：${JSON.stringify(record.outputs)}`, 'WARN');
         clearActiveJob();
       }
@@ -2568,7 +2982,14 @@
     }
   }
 
-  function extractVideoFromOutputs(outputs, preferredNodeId) {
+  function classifyMediaExt(filename) {
+    if (/\.(glb|gltf|obj|ply|stl|fbx|zip)$/i.test(filename)) return '3d';
+    if (/\.(mp4|webm|mov|mkv|gif)$/i.test(filename)) return 'video';
+    if (/\.(png|jpg|jpeg|webp)$/i.test(filename)) return 'image';
+    return null;
+  }
+
+  function extractMediaFromOutputs(outputs, preferredNodeId, preferredType = 'video') {
     if (!outputs || typeof outputs !== 'object') return null;
 
     const candidateNodes = [];
@@ -2579,17 +3000,38 @@
       if (id !== preferredNodeId) candidateNodes.push(out);
     }
 
-    const videoExts = /\.(mp4|webm|mov|mkv|gif)$/i;
-
+    const foundItems = [];
     for (const out of candidateNodes) {
-      for (const key of ['videos', 'gifs', 'images']) {
-        const arr = out?.[key];
-        if (!Array.isArray(arr)) continue;
-        const found = arr.find(item => item?.filename && (key !== 'images' || videoExts.test(item.filename)));
-        if (found) return found;
+      if (!out || typeof out !== 'object') continue;
+      for (const [key, val] of Object.entries(out)) {
+        if (!Array.isArray(val)) continue;
+        for (const item of val) {
+          if (item && typeof item === 'object' && item.filename) {
+            const kind = classifyMediaExt(item.filename) || (key === 'videos' || key === 'gifs' ? 'video' : (key === 'images' ? 'image' : '3d'));
+            foundItems.push({ ...item, mediaKind: kind });
+          } else if (typeof item === 'string') {
+            const kind = classifyMediaExt(item);
+            if (kind) {
+              const parts = item.replace(/\\/g, '/').split('/');
+              const filename = parts.pop();
+              const subfolder = parts.join('/');
+              foundItems.push({ filename, subfolder, type: 'output', mediaKind: kind });
+            }
+          }
+        }
       }
     }
-    return null;
+
+    if (!foundItems.length) return null;
+    const priority = preferredType === '3d'
+      ? ['3d', 'image', 'video']
+      : (preferredType === 'image' ? ['image', 'video', '3d'] : ['video', 'image', '3d']);
+
+    for (const kind of priority) {
+      const match = foundItems.find(x => x.mediaKind === kind);
+      if (match) return match;
+    }
+    return foundItems[0];
   }
 
   function buildViewUrl(baseUrl, fileMeta) {
@@ -2601,17 +3043,36 @@
     return `${baseUrl}/view?${params.toString()}`;
   }
 
-  function showVideoOutput(url, filename) {
-    currentVideoMeta = { url, filename };
+  function showMediaOutput(url, filename, mediaKind = 'video') {
+    currentVideoMeta = { url, filename, mediaKind };
     el.outputPanel.classList.remove('hidden');
     el.outputFilenameLabel.textContent = filename;
-    el.outputVideo.src = url;
-    el.outputVideo.load();
     el.btnOpenDirect.href = url;
+
+    el.outputVideo.classList.add('hidden');
+    el.outputImage.classList.add('hidden');
+    el.output3dBox.classList.add('hidden');
+    try { el.outputVideo.pause(); } catch {}
+
+    if (mediaKind === 'image') {
+      el.outputImage.src = url;
+      el.outputImage.classList.remove('hidden');
+      el.btnDownloadVideo.textContent = '⬇ 下載圖片';
+    } else if (mediaKind === '3d') {
+      el.output3dName.textContent = filename;
+      el.output3dBox.classList.remove('hidden');
+      el.btnDownloadVideo.textContent = '⬇ 下載 3D 模型';
+    } else {
+      el.outputVideo.src = url;
+      el.outputVideo.load();
+      el.outputVideo.classList.remove('hidden');
+      el.btnDownloadVideo.textContent = '⬇ 下載影片';
+    }
   }
 
   async function downloadCurrentVideo() {
     if (!currentVideoMeta) return;
+    const origLabel = el.btnDownloadVideo.textContent;
     el.btnDownloadVideo.disabled = true;
     el.btnDownloadVideo.textContent = '下載中...';
     try {
@@ -2621,7 +3082,7 @@
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = currentVideoMeta.filename || 'h3_r2v_output.mp4';
+      a.download = currentVideoMeta.filename || 'comfy_output';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -2632,7 +3093,7 @@
       window.open(currentVideoMeta.url, '_blank');
     } finally {
       el.btnDownloadVideo.disabled = false;
-      el.btnDownloadVideo.textContent = '⬇ 下載影片';
+      el.btnDownloadVideo.textContent = origLabel;
     }
   }
 
@@ -2657,18 +3118,21 @@
     const baseUrl = getBaseUrl();
     el.historyList.innerHTML = '';
     jobHistory.forEach(item => {
+      const kind = item.mediaKind || classifyMediaExt(item.filename) || 'video';
+      const btnText = kind === '3d' ? '下載' : (kind === 'image' ? '檢視' : '播放');
+      const profTag = item.profileName ? `[${escapeHtml(item.profileName)}] ` : '';
       const row = document.createElement('div');
       row.className = 'history-item';
       row.innerHTML = `
         <div class="history-text">
-          <div class="history-prompt">${escapeHtml(item.promptText)}</div>
+          <div class="history-prompt">${profTag}${escapeHtml(item.promptText)}</div>
           <div class="history-meta">${escapeHtml(item.filename)} · ${escapeHtml(item.time)}</div>
         </div>
-        <button type="button" class="btn-sm">播放</button>
+        <button type="button" class="btn-sm">${btnText}</button>
       `;
       row.querySelector('button').addEventListener('click', () => {
         const url = buildViewUrl(baseUrl, item);
-        showVideoOutput(url, item.filename);
+        showMediaOutput(url, item.filename, kind);
         el.outputPanel.scrollIntoView({ behavior: 'smooth' });
       });
       el.historyList.appendChild(row);
@@ -2732,8 +3196,26 @@
 
   el.chkAutoRemoveEmpty.addEventListener('change', () => {
     config.autoRemoveEmptyRefs = el.chkAutoRemoveEmpty.checked;
-    saveJsonStorage(STORAGE_KEYS.CONFIG, config);
+    saveAllConfigs();
     renderRefUploadCards();
+  });
+
+  el.selectImgPreset.addEventListener('change', () => {
+    const v = el.selectImgPreset.value;
+    if (v === 'custom') return;
+    const [w, h] = v.split('x').map(Number);
+    if (w && h) {
+      el.inputImgWidth.value = w;
+      el.inputImgHeight.value = h;
+    }
+  });
+
+  [el.inputImgWidth, el.inputImgHeight].forEach(inp => {
+    inp.addEventListener('input', () => {
+      const key = `${el.inputImgWidth.value}x${el.inputImgHeight.value}`;
+      const hasPreset = Array.from(el.selectImgPreset.options).some(o => o.value === key);
+      el.selectImgPreset.value = hasPreset ? key : 'custom';
+    });
   });
 
   el.btnSaveSettings.addEventListener('click', () => {
@@ -2743,21 +3225,21 @@
     if (rawJson) {
       try {
         workflowTemplate = JSON.parse(rawJson);
-        saveJsonStorage(STORAGE_KEYS.WORKFLOW, workflowTemplate);
+        saveWorkflowForProfile(activeProfileId, workflowTemplate);
       } catch (e) {
         alert('Workflow JSON 格式不正確，無法儲存：' + e.message);
         return;
       }
     } else {
       workflowTemplate = null;
-      saveJsonStorage(STORAGE_KEYS.WORKFLOW, null);
+      saveWorkflowForProfile(activeProfileId, null);
     }
 
     config.baseUrl = el.cfgBaseUrl.value.trim();
     config.promptNodeId = el.cfgPromptNodeId.value.trim();
     config.geminiApiKey = el.cfgGeminiApiKey.value.trim();
     config.geminiModel = el.cfgGeminiModel.value.trim() || 'gemini-3.5-flash-lite';
-    config.promptField = el.cfgPromptField.value.trim() || 'value';
+    config.promptField = el.cfgPromptField.value.trim() || 'text';
     config.negNodeId = el.cfgNegNodeId.value.trim();
     config.negField = el.cfgNegField.value.trim() || 'text';
     config.durationNodeId = el.cfgDurationNodeId.value.trim();
@@ -2766,34 +3248,43 @@
     config.aspectField = el.cfgAspectField.value.trim() || 'aspect_ratio';
     config.lightningNodeId = el.cfgLightningNodeId.value.trim();
     config.lightningField = el.cfgLightningField.value.trim() || 'value';
+    config.sizeNodeId = el.cfgSizeNodeId.value.trim();
+    config.widthField = el.cfgWidthField.value.trim() || 'width';
+    config.heightField = el.cfgHeightField.value.trim() || 'height';
+    config.stepsNodeId = el.cfgStepsNodeId.value.trim();
+    config.stepsField = el.cfgStepsField.value.trim() || 'steps';
     config.seedNodeId = el.cfgSeedNodeId.value.trim();
-    config.seedField = el.cfgSeedField.value.trim() || 'noise_seed';
+    config.seedField = el.cfgSeedField.value.trim() || 'seed';
     config.outputNodeId = el.cfgOutputNodeId.value.trim();
     config.autoRemoveEmptyRefs = el.chkAutoRemoveEmpty.checked;
 
-    saveJsonStorage(STORAGE_KEYS.CONFIG, config);
+    saveAllConfigs();
+    renderWorkflowTabs();
     populateSettingsUI();
     renderRefUploadCards();
+    applyProfileModeUI();
     if (workflowTemplate) syncControlsFromWorkflow(workflowTemplate);
     el.settingsPanel.classList.add('hidden');
-    log('設定已儲存至本機瀏覽器。');
+    log(`[${config.name}] 設定已儲存至本機瀏覽器。`);
     testConnection();
   });
 
-  // 秒數快選與輸入聯動
-  el.durationPresets.querySelectorAll('.preset-pill').forEach(btn => {
-    btn.addEventListener('click', () => {
-      el.inputDuration.value = btn.dataset.sec;
-      updateDurationUI(btn.dataset.sec);
-    });
+  // 秒數拉 Bar 與手動輸入聯動
+  el.rangeDuration.addEventListener('input', () => {
+    el.inputDuration.value = el.rangeDuration.value;
+    updateDurationUI(el.rangeDuration.value);
   });
 
   el.inputDuration.addEventListener('input', () => {
     updateDurationUI(el.inputDuration.value);
   });
 
-  // Lightning 4 步加速切換
+  // Lightning 4 步加速切換與輸出音軌切換
   el.chkLightning.addEventListener('change', updateLightningUI);
+  el.chkOutputAudio.addEventListener('change', updateOutputAudioUI);
+  el.chkTurnaroundPrefix.addEventListener('change', updateTurnaroundPrefixUI);
+  el.chkAutoCrop3d.addEventListener('change', updateAutoCrop3dUI);
+  [el.input3dCropW, el.input3dCropH].forEach(inp => inp.addEventListener('input', updateAutoCrop3dUI));
 
   // 帶入 JSON 內預設提示詞
   el.btnLoadTemplatePrompt.addEventListener('click', () => {
@@ -2822,7 +3313,7 @@
     const lines = [];
 
     for (const slot of slots) {
-      const picked = selectedRefFiles[slot.id];
+      const picked = selectedRefFiles[getSlotFileKey(slot.id)];
       const isVid = picked
         ? picked.isVideo
         : (slot.mediaType === 'video' || slot.fieldName === 'file' || slot.fieldName === 'video');
@@ -2868,30 +3359,52 @@
     }
 
     const model = (config.geminiModel || el.cfgGeminiModel.value || 'gemini-3.5-flash-lite').trim();
-    const durationSec = parseFloat(el.inputDuration.value) || 5;
-    const aspectRatio = el.selectAspectRatio.value || '16:9 (Widescreen)';
+    const durationSec = parseFloat(el.inputDuration.value) || 8;
+    const aspectRatio = el.selectAspectRatio.value || '9:16 (Portrait Widescreen)';
     const isLightning = el.chkLightning.checked;
     const refContext = buildActiveRefContext();
 
-    const systemInstruction = [
-      'You are an expert prompt engineer specializing in ComfyUI MiniMax H3 Reference-to-Video (MiniMaxH3ReferenceToVideo / Ref2VA).',
-      'Your task: Understand the user\'s intent (often written in Traditional Chinese or brief notes) and rewrite it into a vivid, coherent, production-ready English video generation prompt optimized specifically for MiniMax H3 R2V.',
-      '',
-      'Active Reference Media Slots in Current Workflow:',
-      refContext,
-      '',
-      'Current Generation Parameters:',
-      `- Duration: ${durationSec} seconds (24fps)`,
-      `- Aspect Ratio: ${aspectRatio}`,
-      `- Sampling Mode: ${isLightning ? '4-step Lightning Turbo (keep action and camera choreography smooth, clear, and well-paced so fast motion does not soften)' : '20-step Full Quality'}`,
-      '',
-      'MiniMax H3 R2V Prompting Rules:',
-      '1. Explicit Reference Role Binding: When active <Picture X> or <Video X> tags exist above, explicitly define each reference\'s role in the prompt (e.g., "<Picture 1> defines the main character\'s face, hair, and outfit", "<Video 1> drives the body movement and camera trajectory — preserve the character appearance from <Picture 1> and do NOT copy the identity/clothing of the person in <Video 1>").',
-      '2. Structure & Flow: Start with overall scene, setting, and lighting -> define subject appearance & reference anchoring -> describe chronological action and temporal progression paced naturally across ' + durationSec + ' seconds -> specify cinematography and camera movement (shot size, lens, dolly/pan/tracking) -> end with subtle, realistic native audio/SFX/ambience cues (since MiniMax H3 jointly synthesizes 32kHz stereo audio with video).',
-      '3. Fidelity: Preserve every specific plot point, emotion, style, or constraint requested by the user while enriching visual and motion clarity.',
-      '4. Strict Naming & Entity Consistency: Choose ONE exact, unambiguous noun phrase for each character, creature, or key prop (e.g., "the female sorceress") and reuse that EXACT same term consistently throughout the entire prompt. When replacing a subject from <Video X> with a subject from <Picture Y>, NEVER revert to the original/replaced subject\'s label later in the prompt (e.g., do NOT call "the female sorceress" "the wizard" in subsequent sentences), so the video model does not drift back to the source video\'s appearance.',
-      '5. Output Format: Output ONLY the final English prompt text. Do NOT include markdown code blocks, titles, bullet lists, or explanations.'
-    ].join('\n');
+    let systemInstruction = '';
+    if (config.type === 'image') {
+      const imgW = el.inputImgWidth.value || 2112;
+      const imgH = el.inputImgHeight.value || 896;
+      const useTurnaround = el.chkTurnaroundPrefix.checked;
+      systemInstruction = [
+        'You are an expert prompt engineer for Qwen-Image 2.1 text-to-image in ComfyUI.',
+        `Target Resolution: ${imgW}x${imgH}.`,
+        'Rewrite the user\'s brief idea into a clear, vivid, production-ready prompt in Traditional Chinese (since Qwen-Image 2.1 understands natural Chinese natively and excels at 2D chibi character sheets, illustration, and clean styling).',
+        useTurnaround
+          ? `IMPORTANT: Begin the prompt with this exact turnaround layout sentence unchanged: "${TURNAROUND_PROMPT_PREFIX}" Then describe the character\'s proportions, hairstyle, eyes, outfit, accessories, consistent A-pose across all four views, clean spacing without overlapping, flat even lighting, pure white background, and explicitly forbid any text, labels, arrows, or dividing lines.`
+          : 'Include: art style & lineart quality, character proportions (e.g., 2-head-tall chibi if requested), hairstyle/eyes/expression, outfit & accessory details, pose & framing, coloring & lighting, and clean background.',
+        'Output ONLY the final prompt text with no markdown, labels, or explanations.'
+      ].join('\n');
+    } else if (config.type === '3d') {
+      systemInstruction = [
+        'You are an expert prompt engineer for 3D asset generation in ComfyUI.',
+        'Rewrite the user\'s input into a concise, precise English 3D object/character description focusing on geometry, silhouette, clean topology, surface materials, and neutral studio lighting.',
+        'Output ONLY the final English prompt text with no markdown or explanations.'
+      ].join('\n');
+    } else {
+      systemInstruction = [
+        'You are an expert prompt engineer specializing in ComfyUI MiniMax H3 Reference-to-Video (MiniMaxH3ReferenceToVideo / Ref2VA).',
+        'Your task: Understand the user\'s intent (often written in Traditional Chinese or brief notes) and rewrite it into a vivid, coherent, production-ready English video generation prompt optimized specifically for MiniMax H3 R2V.',
+        '',
+        'Active Reference Media Slots in Current Workflow:',
+        refContext,
+        '',
+        'Current Generation Parameters:',
+        `- Duration: ${durationSec} seconds (24fps)`,
+        `- Aspect Ratio: ${aspectRatio}`,
+        `- Sampling Mode: ${isLightning ? '4-step Lightning Turbo (keep action and camera choreography smooth, clear, and well-paced so fast motion does not soften)' : '20-step Full Quality'}`,
+        '',
+        'MiniMax H3 R2V Prompting Rules:',
+        '1. Explicit Reference Role Binding: When active <Picture X> or <Video X> tags exist above, explicitly define each reference\'s role in the prompt (e.g., "<Picture 1> defines the main character\'s face, hair, and outfit", "<Video 1> drives the body movement and camera trajectory — preserve the character appearance from <Picture 1> and do NOT copy the identity/clothing of the person in <Video 1>").',
+        '2. Structure & Flow: Start with overall scene, setting, and lighting -> define subject appearance & reference anchoring -> describe chronological action and temporal progression paced naturally across ' + durationSec + ' seconds -> specify cinematography and camera movement (shot size, lens, dolly/pan/tracking) -> end with subtle, realistic native audio/SFX/ambience cues (since MiniMax H3 jointly synthesizes 32kHz stereo audio with video).',
+        '3. Fidelity: Preserve every specific plot point, emotion, style, or constraint requested by the user while enriching visual and motion clarity.',
+        '4. Strict Naming & Entity Consistency: Choose ONE exact, unambiguous noun phrase for each character, creature, or key prop (e.g., "the female sorceress") and reuse that EXACT same term consistently throughout the entire prompt. When replacing a subject from <Video X> with a subject from <Picture Y>, NEVER revert to the original/replaced subject\'s label later in the prompt (e.g., do NOT call "the female sorceress" "the wizard" in subsequent sentences), so the video model does not drift back to the source video\'s appearance.',
+        '5. Output Format: Output ONLY the final English prompt text. Do NOT include markdown code blocks, titles, bullet lists, or explanations.'
+      ].join('\n');
+    }
 
     el.btnAiOptimizePrompt.disabled = true;
     const origBtnText = el.btnAiOptimizePrompt.textContent;
@@ -3041,17 +3554,22 @@
 
   // ==================== 初始化 ====================
   function init() {
+    renderWorkflowTabs();
     populateSettingsUI();
     renderRefUploadCards();
+    applyProfileModeUI();
     renderHistory();
     updateDurationUI(el.inputDuration.value);
     updateLightningUI();
+    updateOutputAudioUI();
+    updateTurnaroundPrefixUI();
+    updateAutoCrop3dUI();
 
     if (workflowTemplate) {
       syncControlsFromWorkflow(workflowTemplate);
     }
 
-    if (config.baseUrl && workflowTemplate && config.promptNodeId) {
+    if (config.baseUrl && workflowTemplate && (config.promptNodeId || config.type === '3d')) {
       el.settingsPanel.classList.add('hidden');
       testConnection();
     }

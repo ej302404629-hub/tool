@@ -1,0 +1,2660 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>網頁版影音剪輯與音軌合成工作室 v2.1 | WebCodecs 逐幀引擎</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#0b0e17',
+              panel: '#121726',
+              card: '#181f33',
+              border: '#27314d',
+              indigo: '#6366f1',
+              pink: '#ec4899',
+              purple: '#a855f7',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #0b0e17;
+      color: #e2e8f0;
+      overflow-x: hidden;
+    }
+
+    /* 離屏檔案選擇器（不使用 display: none，確保 iOS/Android 與桌機皆可 100% 喚起） */
+    .sr-file-input {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* 自訂捲軸 */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f1422; }
+    ::-webkit-scrollbar-thumb { background: #2e3a59; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475885; }
+
+    /* 自訂 Range 滑桿 */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      background: #232c45;
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.55);
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #6366f1, #ec4899);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(99, 102, 241, 0.55);
+      cursor: pointer;
+    }
+
+    /* 雙滑桿軌道 */
+    .dual-range-wrap {
+      position: relative;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      user-select: none;
+      touch-action: none;
+    }
+    .dual-range-track {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 8px;
+      border-radius: 999px;
+      background: #1e263d;
+      overflow: hidden;
+    }
+    .dual-range-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      background: linear-gradient(90deg, #6366f1, #a855f7, #ec4899);
+      border-radius: 999px;
+    }
+    .dual-range-input {
+      position: absolute;
+      left: 0;
+      width: 100%;
+      height: 32px;
+      margin: 0;
+      background: transparent;
+      pointer-events: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .dual-range-input::-webkit-slider-thumb {
+      pointer-events: auto;
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 2.5px solid #6366f1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: ew-resize;
+    }
+    .dual-range-input.is-out::-webkit-slider-thumb { border-color: #ec4899; }
+    .dual-range-input::-moz-range-thumb {
+      pointer-events: auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #f8fafc;
+      border: 2.5px solid #6366f1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      cursor: ew-resize;
+    }
+    .dual-range-input.is-out::-moz-range-thumb { border-color: #ec4899; }
+
+    /* 波形容器與可互動播放頭 */
+    .waveform-box {
+      position: relative;
+      width: 100%;
+      height: 128px;
+      border-radius: 10px;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      cursor: crosshair;
+      background-color: #0b0f1b;
+    }
+    .playhead-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0%;
+      width: 2px;
+      background: #f43f5e;
+      box-shadow: 0 0 10px rgba(244, 63, 94, 0.85);
+      pointer-events: none;
+      z-index: 15;
+      transform: translateX(-1px);
+    }
+    .playhead-knob {
+      position: absolute;
+      top: 0;
+      left: 0%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f43f5e;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(244, 63, 94, 0.75);
+      transform: translate(-50%, -2px);
+      z-index: 20;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    /* 棋盤格背景 */
+    .checker-bg {
+      background-color: #090c14;
+      background-image:
+        linear-gradient(45deg, #111626 25%, transparent 25%),
+        linear-gradient(-45deg, #111626 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #111626 75%),
+        linear-gradient(-45deg, transparent 75%, #111626 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    }
+
+    .dropzone-active {
+      border-color: #ec4899 !important;
+      background: rgba(236, 72, 153, 0.14) !important;
+      box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.28);
+    }
+
+    .studio-glow-btn {
+      background: linear-gradient(135deg, #6366f1 0%, #9333ea 52%, #ec4899 100%);
+      box-shadow: 0 4px 18px rgba(147, 51, 234, 0.38);
+      transition: all 0.2s ease;
+    }
+    .studio-glow-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .studio-glow-btn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- 全域離屏檔案選擇器（確保 iOS / Android / 桌機皆可穩定喚起） -->
+  <input id="video-file-input" type="file" accept="video/*,.mp4,.webm,.mov,.mkv,.avi,.m4v" class="sr-file-input" />
+  <input id="audio-file-input" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.webm" class="sr-file-input" />
+
+  <!-- Toast 通知容器 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"></div>
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-[#101524]/95 backdrop-blur-md border-b border-studio-border px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-lg shadow-indigo-500/30 shrink-0">
+          <i class="fa-solid fa-wand-magic-sparkles text-white text-lg"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            網頁版影音剪輯與音軌合成工作室
+            <span class="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">v2.1</span>
+          </h1>
+          <div class="flex flex-wrap items-center gap-1.5 mt-1">
+            <span id="badge-video-engine" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+              <i class="fa-solid fa-microchip mr-1"></i>偵測影片引擎中...
+            </span>
+            <span id="badge-mp3-engine" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">
+              <i class="fa-solid fa-music mr-1"></i>MP3 編碼器按需載入
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-reset-all" type="button" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition flex items-center gap-1.5">
+        <i class="fa-solid fa-rotate-left"></i>
+        <span>清空重設</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主工作區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
+
+    <!-- 1. 永遠可見的「素材匯入工具列 (Media Import Bar)」 -->
+    <section class="bg-studio-panel border border-studio-border rounded-2xl p-3.5 sm:p-4 shadow-lg">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+        <!-- (1) 匯入影片 -->
+        <label for="video-file-input" id="video-import-bar-btn" class="cursor-pointer group rounded-2xl p-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-lg shadow-indigo-600/25 border border-indigo-400/40 transition flex items-center gap-3.5 active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">
+            🎬
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold flex items-center justify-between gap-2">
+              <span>匯入影片</span>
+              <span class="text-[10px] font-mono bg-black/25 px-1.5 py-0.5 rounded">MP4 / WebM / MOV</span>
+            </div>
+            <p id="bar-video-status" class="text-xs text-indigo-100/90 truncate mt-0.5">點擊選擇或拖曳影片檔</p>
+          </div>
+        </label>
+
+        <!-- (2) 匯入音訊 -->
+        <label for="audio-file-input" id="audio-import-bar-btn" class="cursor-pointer group rounded-2xl p-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/25 border border-emerald-400/40 transition flex items-center gap-3.5 active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-xl shrink-0">
+            🎵
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold flex items-center justify-between gap-2">
+              <span>匯入音訊</span>
+              <span class="text-[10px] font-mono bg-black/25 px-1.5 py-0.5 rounded">MP3 / WAV / M4A</span>
+            </div>
+            <p id="bar-audio-status" class="text-xs text-emerald-100/90 truncate mt-0.5">點擊選擇或拖曳音樂檔</p>
+          </div>
+        </label>
+
+        <!-- (3) 產生測試範例 -->
+        <button id="btn-generate-demo" type="button" class="text-left group rounded-2xl p-3.5 bg-studio-card hover:bg-slate-800 text-white border border-amber-500/40 hover:border-amber-400 shadow-md transition flex items-center gap-3.5 active:scale-[0.99]">
+          <div class="w-11 h-11 rounded-xl bg-amber-500/20 border border-amber-500/30 flex items-center justify-center text-xl shrink-0">
+            ✨
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold text-amber-300">產生測試範例</div>
+            <p class="text-xs text-slate-400 truncate mt-0.5">一鍵生成動畫影片 + 八音盒配樂</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 2. 雙軌同步預覽播放器（唯一可見 #preview-video） -->
+    <section id="video-dropzone" class="bg-studio-panel border border-studio-border rounded-2xl overflow-hidden shadow-xl transition-all">
+      <div class="px-4 py-2.5 bg-studio-card/80 border-b border-studio-border flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span class="text-xs font-bold text-slate-200 tracking-wide">雙軌即時同步預覽視窗</span>
+          <span id="preview-mode-tag" class="text-[11px] px-2 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">待機中</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-extract-audio" type="button" disabled class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 disabled:opacity-40 disabled:cursor-not-allowed text-indigo-300 text-[11px] font-semibold border border-indigo-500/30 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-wave-square"></i>
+            <span>從影片擷取原音軌至音訊軌</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 影片視窗 -->
+      <div class="relative w-full aspect-video max-h-[420px] checker-bg flex items-center justify-center overflow-hidden">
+        <video id="preview-video" class="w-full h-full object-contain hidden" playsinline crossorigin="anonymous"></video>
+
+        <!-- 未載入影片時的顯眼虛線匯入按鈕 -->
+        <label id="preview-placeholder" for="video-file-input" class="cursor-pointer w-[90%] max-w-md border-2 border-dashed border-indigo-500/50 hover:border-indigo-400 bg-studio-panel/80 hover:bg-indigo-950/40 rounded-2xl p-6 flex flex-col items-center justify-center text-center transition">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center mb-3 text-2xl">
+            🎬
+          </div>
+          <p class="text-sm font-bold text-white">點擊或拖曳匯入影片</p>
+          <p class="text-xs text-slate-400 mt-1">支援 MP4 / WebM / MOV / MKV / AVI / M4V</p>
+        </label>
+
+        <!-- 純音訊播放時的視覺化舞台 -->
+        <div id="audio-only-stage" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#0f1526] to-[#17122b] pointer-events-none">
+          <div class="flex items-end gap-1.5 h-16 mb-3" id="audio-visualizer-bars">
+            <span class="w-2 bg-indigo-400 rounded-full h-4 transition-all duration-75"></span>
+            <span class="w-2 bg-purple-400 rounded-full h-10 transition-all duration-75"></span>
+            <span class="w-2 bg-pink-400 rounded-full h-14 transition-all duration-75"></span>
+            <span class="w-2 bg-cyan-400 rounded-full h-8 transition-all duration-75"></span>
+            <span class="w-2 bg-indigo-400 rounded-full h-12 transition-all duration-75"></span>
+            <span class="w-2 bg-pink-400 rounded-full h-6 transition-all duration-75"></span>
+            <span class="w-2 bg-purple-400 rounded-full h-11 transition-all duration-75"></span>
+          </div>
+          <span class="text-xs font-semibold text-emerald-300 tracking-wider uppercase">純音訊預覽模式（可點上方按鈕匯入影片）</span>
+        </div>
+      </div>
+
+      <!-- 播放器控制列與主時間軸 -->
+      <div class="p-3 sm:p-4 bg-studio-card/60 border-t border-studio-border space-y-3">
+        <div class="flex items-center gap-3">
+          <span id="timecode-current" class="font-mono text-xs sm:text-sm font-bold text-indigo-300 w-20 text-right shrink-0">00:00.00</span>
+          <input id="master-scrubber" type="range" min="0" max="10" step="0.01" value="0" class="studio-slider flex-1" />
+          <span id="timecode-total" class="font-mono text-xs sm:text-sm font-semibold text-slate-400 w-20 shrink-0">00:00.00</span>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-jump-start" type="button" title="跳回剪輯起點" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition active:scale-95">
+              <i class="fa-solid fa-backward-step"></i>
+              <span class="hidden sm:inline ml-1">起點</span>
+            </button>
+            <button id="btn-step-back" type="button" title="倒退 0.1 秒" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition active:scale-95">
+              <i class="fa-solid fa-backward"></i>
+              <span class="ml-1 font-mono">-0.1s</span>
+            </button>
+            <button id="btn-play-pause" type="button" class="px-5 py-2.5 rounded-xl studio-glow-btn text-white text-sm font-bold flex items-center gap-2 active:scale-95">
+              <i id="icon-play-pause" class="fa-solid fa-play"></i>
+              <span id="label-play-pause">同步播放</span>
+            </button>
+            <button id="btn-step-forward" type="button" title="前進 0.1 秒" class="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold border border-slate-700 transition active:scale-95">
+              <span class="mr-1 font-mono">+0.1s</span>
+              <i class="fa-solid fa-forward"></i>
+            </button>
+          </div>
+
+          <label class="flex items-center gap-1.5 bg-slate-800/90 px-3 py-2 rounded-xl border border-slate-700 cursor-pointer select-none text-xs">
+            <input id="chk-preview-loop" type="checkbox" checked class="accent-indigo-500 w-4 h-4 rounded" />
+            <span class="text-slate-300 font-medium">循環預覽區間</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 雙軌剪輯控制台 -->
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-5">
+
+      <!-- 3A. 影片軌道剪輯 -->
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-studio-border pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-7 rounded-full bg-indigo-500"></span>
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-white">影片軌道剪輯 (Video Track)</h3>
+                <p id="video-meta-info" class="text-xs text-slate-400">尚未載入影片</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-slate-400 block">剪輯後片長</span>
+              <span id="video-trimmed-duration" class="font-mono text-sm font-bold text-indigo-400">0.00 s</span>
+            </div>
+          </div>
+
+          <!-- 影片入出點雙滑桿 -->
+          <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3.5 space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span class="text-indigo-300"><i class="fa-solid fa-scissors mr-1"></i>畫面裁切範圍</span>
+              <span id="video-range-summary" class="font-mono text-slate-400">0.00s → 0.00s</span>
+            </div>
+            <div class="dual-range-wrap">
+              <div class="dual-range-track">
+                <div id="video-range-fill" class="dual-range-fill" style="left: 0%; width: 100%;"></div>
+              </div>
+              <input id="video-in-slider" type="range" min="0" max="10" step="0.01" value="0" class="dual-range-input is-in" />
+              <input id="video-out-slider" type="range" min="0" max="10" step="0.01" value="10" class="dual-range-input is-out" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="bg-[#0f1422] border border-slate-700/80 rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                  <label for="video-in-num" class="text-[11px] font-bold text-indigo-300">影片入點 (In)</label>
+                  <button id="btn-video-in-now" type="button" class="text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-300 font-semibold transition">設為目前</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input id="video-in-num" type="number" min="0" step="0.01" value="0.00" class="w-full bg-transparent font-mono text-sm font-bold text-white focus:outline-none" />
+                  <span class="text-xs text-slate-500 font-mono">秒</span>
+                </div>
+              </div>
+
+              <div class="bg-[#0f1422] border border-slate-700/80 rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                  <label for="video-out-num" class="text-[11px] font-bold text-pink-300">影片出點 (Out)</label>
+                  <button id="btn-video-out-now" type="button" class="text-[11px] px-2 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500/35 text-pink-300 font-semibold transition">設為目前</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input id="video-out-num" type="number" min="0" step="0.01" value="0.00" class="w-full bg-transparent font-mono text-sm font-bold text-white focus:outline-none" />
+                  <span class="text-xs text-slate-500 font-mono">秒</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 倍速與原音控制 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-300"><i class="fa-solid fa-gauge-high text-indigo-400 mr-1.5"></i>播放速度</span>
+                <span id="video-speed-val" class="font-mono text-xs font-bold text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded">1.00x</span>
+              </div>
+              <input id="video-speed-slider" type="range" min="0.5" max="2.0" step="0.05" value="1.0" class="studio-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500">
+                <span>0.5x</span><span>1.0x</span><span>1.5x</span><span>2.0x</span>
+              </div>
+            </div>
+
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="flex items-center gap-2 cursor-pointer select-none">
+                  <input id="chk-video-audio-enable" type="checkbox" checked class="accent-indigo-500 w-4 h-4 rounded" />
+                  <span class="text-xs font-semibold text-slate-300">保留影片原音</span>
+                </label>
+                <span id="video-vol-val" class="font-mono text-xs font-bold text-cyan-300 bg-cyan-500/15 px-2 py-0.5 rounded">100%</span>
+              </div>
+              <input id="video-vol-slider" type="range" min="0" max="200" step="1" value="100" class="studio-slider" />
+              <div class="flex justify-between text-[10px] font-mono text-slate-500">
+                <span>0%</span><span>100%</span><span>200%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3B. 音訊／配樂軌道剪輯 -->
+      <div id="audio-dropzone" class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5 flex flex-col justify-between space-y-4 transition-all">
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-studio-border pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-3 h-7 rounded-full bg-emerald-500"></span>
+              <div>
+                <h3 class="text-sm sm:text-base font-bold text-white">音訊／配樂軌道剪輯 (Audio Track)</h3>
+                <p id="audio-meta-info" class="text-xs text-slate-400">尚未載入音訊</p>
+              </div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-slate-400 block">剪輯片段長度</span>
+              <span id="audio-trimmed-duration" class="font-mono text-sm font-bold text-emerald-400">0.00 s</span>
+            </div>
+          </div>
+
+          <!-- 音軌游標時間與獨立試聽控制列 -->
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-studio-card/90 border border-studio-border rounded-xl px-3 py-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] text-slate-400">音軌游標：</span>
+              <span id="audio-cursor-timecode" class="font-mono text-sm font-bold text-rose-400 bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded">00:00.00</span>
+            </div>
+            <button id="btn-audition-audio" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition active:scale-95">
+              <i id="icon-audition-audio" class="fa-solid fa-headphones"></i>
+              <span id="label-audition-audio">從游標試聽音軌</span>
+            </button>
+          </div>
+
+          <!-- 波形畫布容器 + 未載入時的虛線匯入按鈕 -->
+          <div class="bg-[#0b0f1b] border border-studio-border rounded-xl p-2">
+            <div id="waveform-box" class="waveform-box">
+              <canvas id="audio-waveform-canvas" class="w-full h-full block pointer-events-none"></canvas>
+              <div id="playhead-line" class="playhead-line" style="left: 0%;"></div>
+              <div id="playhead-knob" class="playhead-knob" style="left: 0%;" title="拖曳調整音軌播放頭"></div>
+              <label id="waveform-empty-hint" for="audio-file-input" class="cursor-pointer absolute inset-2 border-2 border-dashed border-emerald-500/45 hover:border-emerald-400 bg-studio-panel/85 hover:bg-emerald-950/35 rounded-lg flex flex-col items-center justify-center text-center transition z-30">
+                <span class="text-xs font-bold text-emerald-300">🎵 點擊或拖曳匯入音訊</span>
+                <span class="text-[11px] text-slate-400 mt-0.5">支援 MP3 / WAV / OGG / M4A / AAC / FLAC</span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1.5 px-1 font-mono">
+              <span>00:00.00</span>
+              <span class="text-emerald-300/90"><i class="fa-solid fa-hand-pointer mr-1"></i>點擊或拖曳波形定位播放頭</span>
+              <span id="waveform-end-time">00:00.00</span>
+            </div>
+          </div>
+
+          <!-- 音訊入出點雙滑桿 -->
+          <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span class="text-emerald-300"><i class="fa-solid fa-scissors mr-1"></i>音訊裁切範圍 (In / Out)</span>
+              <span id="audio-range-summary" class="font-mono text-slate-400">0.00s → 0.00s</span>
+            </div>
+            <div class="dual-range-wrap">
+              <div class="dual-range-track">
+                <div id="audio-range-fill" class="dual-range-fill" style="left: 0%; width: 100%;"></div>
+              </div>
+              <input id="audio-in-slider" type="range" min="0" max="10" step="0.01" value="0" class="dual-range-input is-in" />
+              <input id="audio-out-slider" type="range" min="0" max="10" step="0.01" value="10" class="dual-range-input is-out" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div class="bg-[#0f1422] border border-slate-700/80 rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                  <label for="audio-in-num" class="text-[11px] font-bold text-indigo-300">音樂入點 (In)</label>
+                  <button id="btn-audio-in-now" type="button" class="text-[11px] px-2 py-0.5 rounded bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-300 font-semibold transition">設為游標</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input id="audio-in-num" type="number" min="0" step="0.01" value="0.00" class="w-full bg-transparent font-mono text-sm font-bold text-white focus:outline-none" />
+                  <span class="text-xs text-slate-500 font-mono">秒</span>
+                </div>
+              </div>
+
+              <div class="bg-[#0f1422] border border-slate-700/80 rounded-xl p-2.5">
+                <div class="flex items-center justify-between mb-1">
+                  <label for="audio-out-num" class="text-[11px] font-bold text-pink-300">音樂出點 (Out)</label>
+                  <button id="btn-audio-out-now" type="button" class="text-[11px] px-2 py-0.5 rounded bg-pink-500/20 hover:bg-pink-500/35 text-pink-300 font-semibold transition">設為游標</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <input id="audio-out-num" type="number" min="0" step="0.01" value="0.00" class="w-full bg-transparent font-mono text-sm font-bold text-white focus:outline-none" />
+                  <span class="text-xs text-slate-500 font-mono">秒</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 進場偏移、淡入淡出、自動循環 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-2.5">
+              <label for="audio-offset-num" class="text-[11px] text-slate-400 block mb-1">進場偏移 (Offset)</label>
+              <div class="flex items-center gap-1">
+                <input id="audio-offset-num" type="number" min="0" step="0.05" value="0.00" class="w-full bg-transparent font-mono text-sm font-bold text-amber-300 focus:outline-none" />
+                <span class="text-[11px] text-slate-500 font-mono">秒</span>
+              </div>
+            </div>
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-2.5">
+              <label for="audio-fadein-num" class="text-[11px] text-slate-400 block mb-1">淡入 (Fade In)</label>
+              <div class="flex items-center gap-1">
+                <input id="audio-fadein-num" type="number" min="0" max="30" step="0.1" value="0.30" class="w-full bg-transparent font-mono text-sm font-bold text-emerald-300 focus:outline-none" />
+                <span class="text-[11px] text-slate-500 font-mono">秒</span>
+              </div>
+            </div>
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-2.5">
+              <label for="audio-fadeout-num" class="text-[11px] text-slate-400 block mb-1">淡出 (Fade Out)</label>
+              <div class="flex items-center gap-1">
+                <input id="audio-fadeout-num" type="number" min="0" max="30" step="0.1" value="0.50" class="w-full bg-transparent font-mono text-sm font-bold text-emerald-300 focus:outline-none" />
+                <span class="text-[11px] text-slate-500 font-mono">秒</span>
+              </div>
+            </div>
+            <div class="bg-studio-card/80 border border-studio-border rounded-xl p-2.5 flex flex-col justify-between">
+              <span class="text-[11px] text-slate-400 block">自動循環填滿</span>
+              <label class="flex items-center gap-2 cursor-pointer select-none mt-1">
+                <input id="chk-audio-loop" type="checkbox" checked class="accent-emerald-500 w-4 h-4 rounded" />
+                <span class="text-xs font-bold text-emerald-300">Loop 填滿</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 配樂音量 -->
+          <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-300"><i class="fa-solid fa-volume-high text-emerald-400 mr-1.5"></i>配樂軌道音量</span>
+              <span id="audio-vol-val" class="font-mono text-xs font-bold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded">100%</span>
+            </div>
+            <input id="audio-vol-slider" type="range" min="0" max="200" step="1" value="100" class="studio-slider" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 雙欄輸出工作室 -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-5 pb-12">
+
+      <!-- 4A. 分開輸出音軌 -->
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-3 border-b border-studio-border pb-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <i class="fa-solid fa-headphones text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">分開輸出音軌 (Audio Export)</h3>
+            <p class="text-xs text-slate-400">OfflineAudioContext 離線混音・支援真實 MP3 / WAV / M4A</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="export-audio-source" class="block text-xs font-semibold text-slate-300 mb-1.5">輸出音軌來源</label>
+            <select id="export-audio-source" class="w-full bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+              <option value="mix">雙軌混音 (原音+配樂)</option>
+              <option value="bgm">僅配樂音軌</option>
+              <option value="video">僅影片原音</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="export-audio-format" class="block text-xs font-semibold text-slate-300 mb-1.5">輸出音訊格式</label>
+            <select id="export-audio-format" class="w-full bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+              <option value="mp3" selected>MP3 (真實編碼・推薦)</option>
+              <option value="wav">WAV (16-bit PCM 無損)</option>
+              <option value="m4a">M4A (WebCodecs AAC)</option>
+            </select>
+          </div>
+
+          <div id="mp3-bitrate-wrap">
+            <label for="export-audio-bitrate" class="block text-xs font-semibold text-slate-300 mb-1.5">MP3 位元率</label>
+            <select id="export-audio-bitrate" class="w-full bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+              <option value="128">128 kbps</option>
+              <option value="192" selected>192 kbps (推薦)</option>
+              <option value="256">256 kbps</option>
+              <option value="320">320 kbps (最高)</option>
+            </select>
+          </div>
+
+          <div id="audio-rate-wrap" class="hidden">
+            <label for="export-audio-rate" class="block text-xs font-semibold text-slate-300 mb-1.5">取樣率</label>
+            <select id="export-audio-rate" class="w-full bg-studio-card border border-studio-border rounded-xl px-3 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+              <option value="44100">44.1 kHz</option>
+              <option value="48000" selected>48.0 kHz</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btn-export-audio" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 active:scale-[0.99]">
+          <i class="fa-solid fa-file-audio"></i>
+          <span>渲染並輸出獨立音軌</span>
+        </button>
+
+        <!-- 音訊輸出成品區 -->
+        <div id="audio-result-box" class="hidden bg-studio-card border border-emerald-500/40 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-300"><i class="fa-solid fa-circle-check mr-1.5"></i>音軌渲染完成！</span>
+            <span id="audio-result-meta" class="font-mono text-[11px] text-slate-400"></span>
+          </div>
+          <audio id="audio-result-player" controls class="w-full h-9 rounded-lg"></audio>
+          <a id="audio-result-download" download="exported_audio.mp3" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-download"></i>
+            <span id="audio-result-dl-text">下載音訊檔案</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- 4B. 合成輸出影片 -->
+      <div class="bg-studio-panel border border-studio-border rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-3 border-b border-studio-border pb-3">
+          <div class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
+            <i class="fa-solid fa-photo-film text-lg"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-white">合成輸出影片 (Video Compositing)</h3>
+            <p class="text-xs text-slate-400">WebCodecs 離線逐幀編碼 H.264 MP4，徹底杜絕停格</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label for="export-video-format" class="block text-xs font-semibold text-slate-300 mb-1.5">輸出引擎</label>
+            <select id="export-video-format" class="w-full bg-studio-card border border-studio-border rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+              <option value="webcodecs-mp4" selected>MP4 (WebCodecs)</option>
+              <option value="fallback-webm">WebM (備援模式)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="export-video-res" class="block text-xs font-semibold text-slate-300 mb-1.5">解析度</label>
+            <select id="export-video-res" class="w-full bg-studio-card border border-studio-border rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+              <option value="original" selected>原始解析度</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="export-video-fps" class="block text-xs font-semibold text-slate-300 mb-1.5">幀率 (FPS)</label>
+            <select id="export-video-fps" class="w-full bg-studio-card border border-studio-border rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+              <option value="24">24 fps</option>
+              <option value="30" selected>30 fps</option>
+              <option value="60">60 fps</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="export-video-bitrate" class="block text-xs font-semibold text-slate-300 mb-1.5">畫質位元率</label>
+            <select id="export-video-bitrate" class="w-full bg-studio-card border border-studio-border rounded-xl px-2.5 py-2.5 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+              <option value="8000000">8 Mbps</option>
+              <option value="4000000" selected>4 Mbps</option>
+              <option value="2000000">2 Mbps</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-studio-card/80 border border-studio-border rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <label for="export-duration-mode" class="text-xs font-semibold text-slate-300 flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-clock text-indigo-400"></i>
+            <span>輸出長度模式</span>
+          </label>
+          <select id="export-duration-mode" class="w-full sm:w-auto flex-1 max-w-xs bg-[#0f1422] border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-200 focus:outline-none focus:border-indigo-500">
+            <option value="video" selected>依影片剪輯長度（預設）</option>
+            <option value="audio-loop-video">依音訊長度並自動循環影片畫面</option>
+          </select>
+        </div>
+
+        <button id="btn-export-video" type="button" class="w-full py-3 rounded-xl studio-glow-btn text-white text-sm font-bold flex items-center justify-center gap-2 active:scale-[0.99]">
+          <i class="fa-solid fa-film"></i>
+          <span>合成輸出影片</span>
+        </button>
+
+        <!-- 影片合成成品區 -->
+        <div id="video-result-box" class="hidden bg-studio-card border border-indigo-500/40 rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-indigo-300"><i class="fa-solid fa-circle-check mr-1.5"></i>影片合成完成！</span>
+            <span id="video-result-meta" class="font-mono text-[11px] text-slate-400"></span>
+          </div>
+          <video id="video-result-player" controls playsinline class="w-full max-h-48 rounded-lg bg-black"></video>
+          <a id="video-result-download" download="composited_video.mp4" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+            <i class="fa-solid fa-download"></i>
+            <span id="video-result-dl-text">下載合成影片</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 浮動右下角匯出進度面板（不遮擋 #preview-video，避免瀏覽器背景節流） -->
+  <div id="progress-panel" class="hidden fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm bg-studio-panel/95 backdrop-blur-md border border-indigo-500/50 rounded-2xl p-4 shadow-2xl space-y-3">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <i id="progress-spinner-icon" class="fa-solid fa-gear fa-spin text-indigo-400 text-lg shrink-0"></i>
+        <div class="min-w-0">
+          <h4 id="progress-title" class="text-sm font-bold text-white truncate">正在處理中...</h4>
+          <p id="progress-status" class="text-[11px] text-slate-400 truncate">初始化引擎</p>
+        </div>
+      </div>
+      <span id="progress-percent" class="font-mono text-xs font-bold text-indigo-300 shrink-0">0%</span>
+    </div>
+
+    <!-- 即時逐幀繪製預覽 -->
+    <div id="export-live-preview-wrap" class="hidden space-y-1.5">
+      <div class="relative w-full aspect-video bg-black rounded-lg overflow-hidden border border-studio-border flex items-center justify-center">
+        <canvas id="export-live-canvas" class="max-w-full max-h-full object-contain"></canvas>
+        <div class="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono text-slate-200">
+          <span id="export-live-timecode">00:00.00</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <span>即時逐幀繪製</span>
+        <span class="text-indigo-300 font-bold">影格：<span id="export-frame-count">0 / 0</span></span>
+      </div>
+    </div>
+
+    <!-- 進度條 -->
+    <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+      <div id="progress-bar-fill" class="h-full rounded-full bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 transition-all duration-150" style="width: 0%;"></div>
+    </div>
+
+    <!-- 錯誤顯示 -->
+    <div id="progress-error-box" class="hidden bg-rose-950/90 border border-rose-500/50 rounded-xl p-2.5 text-[11px] text-rose-200 font-mono break-all"></div>
+
+    <div class="flex justify-end gap-2">
+      <a id="btn-panel-download-again" download="output.mp4" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer">
+        <i class="fa-solid fa-download"></i>
+        <span>再次下載</span>
+      </a>
+      <button id="btn-close-progress" type="button" class="hidden px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold transition">
+        關閉
+      </button>
+      <button id="btn-cancel-export" type="button" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition">
+        取消
+      </button>
+    </div>
+  </div>
+
+  <!-- 純原生同步初始化核心引擎（絕無頂層 ES import，100% 確保按鈕與選檔即時響應） -->
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      "use strict";
+
+      /* =========================================================
+         1. 全域狀態管理
+         ========================================================= */
+      const state = {
+        video: {
+          file: null,
+          url: null,
+          duration: 0,
+          width: 0,
+          height: 0,
+          inPoint: 0,
+          outPoint: 0,
+          speed: 1.0,
+          keepAudio: true,
+          volume: 1.0,
+          audioBuffer: null
+        },
+        audio: {
+          file: null,
+          url: null,
+          duration: 0,
+          sampleRate: 48000,
+          channels: 2,
+          buffer: null,
+          peaks: [],
+          inPoint: 0,
+          outPoint: 0,
+          offset: 0,
+          loop: true,
+          fadeIn: 0.3,
+          fadeOut: 0.5,
+          volume: 1.0,
+          cursorTime: 0
+        },
+        playback: {
+          isPlaying: false,
+          isAuditioning: false,
+          currentTime: 0,
+          lastFrameTs: 0,
+          rafId: 0,
+          auditionStartAudioTime: 0,
+          auditionStartCtxTime: 0,
+          auditionRafId: 0
+        },
+        audioEngine: {
+          ctx: null,
+          videoMediaNode: null,
+          videoGainNode: null,
+          bgmSourceNode: null,
+          bgmGainNode: null,
+          auditionSourceNode: null,
+          auditionGainNode: null
+        },
+        exportTask: {
+          cancelled: false,
+          recorder: null,
+          activeUrls: []
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      const els = {
+        badgeVideoEngine: $("badge-video-engine"),
+        badgeMp3Engine: $("badge-mp3-engine"),
+        btnResetAll: $("btn-reset-all"),
+        inputVideo: $("video-file-input"),
+        inputAudio: $("audio-file-input"),
+        barVideoStatus: $("bar-video-status"),
+        barAudioStatus: $("bar-audio-status"),
+        btnGenerateDemo: $("btn-generate-demo"),
+        btnExtractAudio: $("btn-extract-audio"),
+
+        videoDropzone: $("video-dropzone"),
+        audioDropzone: $("audio-dropzone"),
+        previewVideo: $("preview-video"),
+        previewPlaceholder: $("preview-placeholder"),
+        audioOnlyStage: $("audio-only-stage"),
+        audioVisualizerBars: $("audio-visualizer-bars"),
+        previewModeTag: $("preview-mode-tag"),
+
+        timecodeCurrent: $("timecode-current"),
+        timecodeTotal: $("timecode-total"),
+        masterScrubber: $("master-scrubber"),
+        btnJumpStart: $("btn-jump-start"),
+        btnStepBack: $("btn-step-back"),
+        btnPlayPause: $("btn-play-pause"),
+        iconPlayPause: $("icon-play-pause"),
+        labelPlayPause: $("label-play-pause"),
+        btnStepForward: $("btn-step-forward"),
+        chkPreviewLoop: $("chk-preview-loop"),
+
+        videoMetaInfo: $("video-meta-info"),
+        videoTrimmedDur: $("video-trimmed-duration"),
+        videoRangeSummary: $("video-range-summary"),
+        videoRangeFill: $("video-range-fill"),
+        videoInSlider: $("video-in-slider"),
+        videoOutSlider: $("video-out-slider"),
+        videoInNum: $("video-in-num"),
+        videoOutNum: $("video-out-num"),
+        btnVideoInNow: $("btn-video-in-now"),
+        btnVideoOutNow: $("btn-video-out-now"),
+        videoSpeedSlider: $("video-speed-slider"),
+        videoSpeedVal: $("video-speed-val"),
+        chkVideoAudioEnable: $("chk-video-audio-enable"),
+        videoVolSlider: $("video-vol-slider"),
+        videoVolVal: $("video-vol-val"),
+
+        audioMetaInfo: $("audio-meta-info"),
+        audioTrimmedDur: $("audio-trimmed-duration"),
+        audioCursorTimecode: $("audio-cursor-timecode"),
+        btnAuditionAudio: $("btn-audition-audio"),
+        iconAuditionAudio: $("icon-audition-audio"),
+        labelAuditionAudio: $("label-audition-audio"),
+        waveformBox: $("waveform-box"),
+        waveformCanvas: $("audio-waveform-canvas"),
+        playheadLine: $("playhead-line"),
+        playheadKnob: $("playhead-knob"),
+        waveformEmptyHint: $("waveform-empty-hint"),
+        waveformEndTime: $("waveform-end-time"),
+        audioRangeSummary: $("audio-range-summary"),
+        audioRangeFill: $("audio-range-fill"),
+        audioInSlider: $("audio-in-slider"),
+        audioOutSlider: $("audio-out-slider"),
+        audioInNum: $("audio-in-num"),
+        audioOutNum: $("audio-out-num"),
+        btnAudioInNow: $("btn-audio-in-now"),
+        btnAudioOutNow: $("btn-audio-out-now"),
+        audioOffsetNum: $("audio-offset-num"),
+        audioFadeInNum: $("audio-fadein-num"),
+        audioFadeOutNum: $("audio-fadeout-num"),
+        chkAudioLoop: $("chk-audio-loop"),
+        audioVolSlider: $("audio-vol-slider"),
+        audioVolVal: $("audio-vol-val"),
+
+        exportAudioSource: $("export-audio-source"),
+        exportAudioFormat: $("export-audio-format"),
+        exportAudioBitrate: $("export-audio-bitrate"),
+        mp3BitrateWrap: $("mp3-bitrate-wrap"),
+        audioRateWrap: $("audio-rate-wrap"),
+        exportAudioRate: $("export-audio-rate"),
+        btnExportAudio: $("btn-export-audio"),
+        audioResultBox: $("audio-result-box"),
+        audioResultMeta: $("audio-result-meta"),
+        audioResultPlayer: $("audio-result-player"),
+        audioResultDownload: $("audio-result-download"),
+        audioResultDlText: $("audio-result-dl-text"),
+
+        exportVideoFormat: $("export-video-format"),
+        exportVideoRes: $("export-video-res"),
+        exportVideoFps: $("export-video-fps"),
+        exportVideoBitrate: $("export-video-bitrate"),
+        exportDurationMode: $("export-duration-mode"),
+        btnExportVideo: $("btn-export-video"),
+        videoResultBox: $("video-result-box"),
+        videoResultMeta: $("video-result-meta"),
+        videoResultPlayer: $("video-result-player"),
+        videoResultDownload: $("video-result-download"),
+        videoResultDlText: $("video-result-dl-text"),
+
+        progressPanel: $("progress-panel"),
+        progressSpinnerIcon: $("progress-spinner-icon"),
+        progressTitle: $("progress-title"),
+        progressStatus: $("progress-status"),
+        progressPercent: $("progress-percent"),
+        progressBarFill: $("progress-bar-fill"),
+        progressErrorBox: $("progress-error-box"),
+        exportLivePreviewWrap: $("export-live-preview-wrap"),
+        exportLiveCanvas: $("export-live-canvas"),
+        exportFrameCount: $("export-frame-count"),
+        exportLiveTimecode: $("export-live-timecode"),
+        btnPanelDownloadAgain: $("btn-panel-download-again"),
+        btnCloseProgress: $("btn-close-progress"),
+        btnCancelExport: $("btn-cancel-export")
+      };
+
+      /* =========================================================
+         2. 通用工具函式與 Toast / 進度面板控制
+         ========================================================= */
+      function escapeHTML(str) {
+        return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      }
+
+      function clamp(v, min, max) {
+        return Math.min(max, Math.max(min, v));
+      }
+
+      function formatTimecode(sec) {
+        if (!Number.isFinite(sec) || sec < 0) sec = 0;
+        const m = Math.floor(sec / 60);
+        const r = sec % 60;
+        const s = Math.floor(r);
+        const c = Math.floor((r - s) * 100);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(c).padStart(2, "0")}`;
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes) return "0 B";
+        const u = ["B", "KB", "MB", "GB"];
+        const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+        return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${u[i]}`;
+      }
+
+      function registerBlobUrl(url) {
+        state.exportTask.activeUrls.push(url);
+        return url;
+      }
+
+      function showToast(message, type = "info") {
+        const container = $("toast-container");
+        if (!container) return;
+        const styles = {
+          info: "bg-slate-800/95 border-indigo-500/50 text-slate-100",
+          success: "bg-emerald-950/95 border-emerald-500/60 text-emerald-200",
+          warning: "bg-amber-950/95 border-amber-500/60 text-amber-200",
+          error: "bg-rose-950/95 border-rose-500/60 text-rose-200"
+        };
+        const icons = {
+          info: "fa-circle-info text-indigo-400",
+          success: "fa-circle-check text-emerald-400",
+          warning: "fa-triangle-exclamation text-amber-400",
+          error: "fa-circle-xmark text-rose-400"
+        };
+        const el = document.createElement("div");
+        el.className = `pointer-events-auto border ${styles[type] || styles.info} backdrop-blur-md px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2.5 transition-all duration-300 translate-y-2 opacity-0`;
+        el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info} text-sm shrink-0"></i><span>${escapeHTML(message)}</span>`;
+        container.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove("translate-y-2", "opacity-0"));
+        setTimeout(() => {
+          el.classList.add("translate-y-2", "opacity-0");
+          setTimeout(() => el.remove(), 300);
+        }, 3800);
+      }
+
+      function showProgress(title, status, percent = 0) {
+        els.progressTitle.textContent = title;
+        els.progressStatus.textContent = status;
+        els.progressPercent.textContent = `${Math.round(percent)}%`;
+        els.progressBarFill.style.width = `${clamp(percent, 0, 100)}%`;
+        els.progressSpinnerIcon.className = "fa-solid fa-gear fa-spin text-indigo-400 text-lg shrink-0";
+        els.progressErrorBox.classList.add("hidden");
+        els.btnCloseProgress.classList.add("hidden");
+        els.btnPanelDownloadAgain.classList.add("hidden");
+        els.btnCancelExport.classList.remove("hidden");
+        els.progressPanel.classList.remove("hidden");
+      }
+
+      function updateProgress(status, percent) {
+        if (status) els.progressStatus.textContent = status;
+        if (typeof percent === "number") {
+          els.progressPercent.textContent = `${Math.round(percent)}%`;
+          els.progressBarFill.style.width = `${clamp(percent, 0, 100)}%`;
+        }
+      }
+
+      function showProgressComplete(statusText, downloadUrl, fileName) {
+        els.progressSpinnerIcon.className = "fa-solid fa-circle-check text-emerald-400 text-lg shrink-0";
+        els.progressStatus.textContent = statusText;
+        els.progressPercent.textContent = "100%";
+        els.progressBarFill.style.width = "100%";
+        els.btnCancelExport.classList.add("hidden");
+        els.btnCloseProgress.classList.remove("hidden");
+        els.btnPanelDownloadAgain.href = downloadUrl;
+        els.btnPanelDownloadAgain.download = fileName;
+        els.btnPanelDownloadAgain.classList.remove("hidden");
+      }
+
+      function showProgressError(errMsg) {
+        els.progressSpinnerIcon.className = "fa-solid fa-triangle-exclamation text-rose-400 text-lg shrink-0";
+        els.progressErrorBox.textContent = errMsg;
+        els.progressErrorBox.classList.remove("hidden");
+        els.btnCancelExport.classList.add("hidden");
+        els.btnCloseProgress.classList.remove("hidden");
+      }
+
+      function hideProgress() {
+        els.progressPanel.classList.add("hidden");
+        els.exportLivePreviewWrap.classList.add("hidden");
+      }
+
+      /* =========================================================
+         3. 按需動態載入外部編碼庫（多重 CDN 備援，不阻塞啟動）
+         ========================================================= */
+      function loadScriptMultiCdn(urls, checkGlobal) {
+        return new Promise((resolve) => {
+          if (checkGlobal()) return resolve(true);
+          let idx = 0;
+          const tryNext = () => {
+            if (idx >= urls.length) return resolve(false);
+            const s = document.createElement("script");
+            s.src = urls[idx++];
+            s.async = true;
+            s.onload = () => {
+              if (checkGlobal()) resolve(true);
+              else tryNext();
+            };
+            s.onerror = tryNext;
+            document.head.appendChild(s);
+          };
+          tryNext();
+        });
+      }
+
+      async function ensureMp4Muxer() {
+        if (typeof window.Mp4Muxer !== "undefined") return true;
+        return await loadScriptMultiCdn(
+          [
+            "https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js",
+            "https://unpkg.com/mp4-muxer@5.1.3/build/mp4-muxer.min.js",
+            "https://esm.sh/mp4-muxer@5.1.3/build/mp4-muxer.min.js"
+          ],
+          () => typeof window.Mp4Muxer !== "undefined"
+        );
+      }
+
+      async function ensureLameJs() {
+        if (typeof window.lamejs !== "undefined") return true;
+        const ok = await loadScriptMultiCdn(
+          [
+            "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js",
+            "https://unpkg.com/lamejs@1.2.1/lame.min.js"
+          ],
+          () => typeof window.lamejs !== "undefined"
+        );
+        if (ok) {
+          els.badgeMp3Engine.className = "text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35";
+          els.badgeMp3Engine.innerHTML = `<i class="fa-solid fa-music mr-1"></i>MP3 編碼器就緒`;
+        }
+        return ok;
+      }
+
+      async function probeH264Config(width, height, bitrate, framerate) {
+        if (typeof VideoEncoder === "undefined") return null;
+        const profiles = ["avc1.42001f", "avc1.420028", "avc1.4d002a", "avc1.640028"];
+        for (const codec of profiles) {
+          for (const hw of ["prefer-hardware", "no-preference"]) {
+            const cfg = { codec, width, height, bitrate, framerate, hardwareAcceleration: hw };
+            try {
+              const res = await VideoEncoder.isConfigSupported(cfg);
+              if (res && res.supported) return cfg;
+            } catch (_) {}
+          }
+        }
+        return null;
+      }
+
+      async function probeAacConfig(sampleRate, numberOfChannels) {
+        if (typeof AudioEncoder === "undefined") return null;
+        const cfg = { codec: "mp4a.40.2", sampleRate, numberOfChannels, bitrate: 128000 };
+        try {
+          const res = await AudioEncoder.isConfigSupported(cfg);
+          if (res && res.supported) return cfg;
+        } catch (_) {}
+        return null;
+      }
+
+      async function detectVideoEngineBadge() {
+        const cfg = await probeH264Config(1280, 720, 4000000, 30);
+        if (cfg) {
+          els.badgeVideoEngine.className = "text-[11px] font-mono px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/35";
+          els.badgeVideoEngine.innerHTML = `<i class="fa-solid fa-bolt mr-1"></i>WebCodecs MP4 逐幀就緒`;
+        } else {
+          els.badgeVideoEngine.className = "text-[11px] font-mono px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/35";
+          els.badgeVideoEngine.innerHTML = `<i class="fa-solid fa-shield-halved mr-1"></i>WebM 備援模式`;
+          els.exportVideoFormat.value = "fallback-webm";
+        }
+      }
+
+      /* =========================================================
+         4. Web Audio API 安全管理（含 Promise + callback 雙相容解碼）
+         ========================================================= */
+      function ensureAudioContext() {
+        if (!state.audioEngine.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) throw new Error("此瀏覽器不支援 Web Audio API");
+          state.audioEngine.ctx = new AudioCtx();
+        }
+        if (state.audioEngine.ctx.state === "suspended") {
+          state.audioEngine.ctx.resume().catch(() => {});
+        }
+        return state.audioEngine.ctx;
+      }
+
+      function decodeAudioDataSafe(audioCtx, arrayBuffer) {
+        return new Promise((resolve, reject) => {
+          try {
+            const copy = arrayBuffer.slice(0);
+            const maybePromise = audioCtx.decodeAudioData(
+              copy,
+              (decoded) => resolve(decoded),
+              (err) => reject(err || new Error("音訊解碼失敗"))
+            );
+            if (maybePromise && typeof maybePromise.then === "function") {
+              maybePromise.then(resolve).catch(reject);
+            }
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+
+      function bindVideoAudioGraph() {
+        try {
+          const ctx = ensureAudioContext();
+          if (!state.audioEngine.videoMediaNode) {
+            state.audioEngine.videoMediaNode = ctx.createMediaElementSource(els.previewVideo);
+            state.audioEngine.videoGainNode = ctx.createGain();
+            state.audioEngine.videoMediaNode.connect(state.audioEngine.videoGainNode);
+            state.audioEngine.videoGainNode.connect(ctx.destination);
+          }
+          updateVideoAudioGain();
+        } catch (_) {
+          // 若已被綁定則忽略
+        }
+      }
+
+      function updateVideoAudioGain() {
+        const gainVal = state.video.keepAudio ? state.video.volume : 0;
+        if (state.audioEngine.videoGainNode && state.audioEngine.ctx) {
+          state.audioEngine.videoGainNode.gain.setTargetAtTime(gainVal, state.audioEngine.ctx.currentTime, 0.015);
+        } else {
+          els.previewVideo.muted = !state.video.keepAudio || state.video.volume === 0;
+          els.previewVideo.volume = clamp(state.video.volume, 0, 1);
+        }
+      }
+
+      function getTimelineDuration() {
+        const hasVideo = Boolean(state.video.file && state.video.duration > 0);
+        const hasAudio = Boolean(state.audio.buffer && state.audio.duration > 0);
+        if (hasVideo) {
+          return Math.max(0.05, state.video.outPoint - state.video.inPoint) / state.video.speed;
+        }
+        if (hasAudio) {
+          return state.audio.offset + Math.max(0.05, state.audio.outPoint - state.audio.inPoint);
+        }
+        return 0;
+      }
+
+      /* =========================================================
+         5. 素材載入：影片 & 音訊（立即可見 Toast、無阻塞解碼）
+         ========================================================= */
+      async function loadVideoFile(file) {
+        if (!file) return;
+        stopAllPlayback();
+        showToast(`正在載入影片：${file.name}...`, "info");
+
+        try {
+          if (state.video.url) URL.revokeObjectURL(state.video.url);
+          const url = URL.createObjectURL(file);
+          state.video.file = file;
+          state.video.url = url;
+          state.video.audioBuffer = null;
+
+          els.previewVideo.src = url;
+          els.previewVideo.load();
+
+          await new Promise((resolve, reject) => {
+            const onLoaded = () => { cleanup(); resolve(); };
+            const onErr = () => { cleanup(); reject(new Error("瀏覽器無法解碼此影片格式，建議使用 MP4 或 WebM。")); };
+            const cleanup = () => {
+              els.previewVideo.removeEventListener("loadedmetadata", onLoaded);
+              els.previewVideo.removeEventListener("error", onErr);
+            };
+            els.previewVideo.addEventListener("loadedmetadata", onLoaded);
+            els.previewVideo.addEventListener("error", onErr);
+          });
+
+          state.video.duration = els.previewVideo.duration || 0;
+          state.video.width = els.previewVideo.videoWidth || 1280;
+          state.video.height = els.previewVideo.videoHeight || 720;
+          state.video.inPoint = 0;
+          state.video.outPoint = Number(state.video.duration.toFixed(2));
+          state.video.speed = 1.0;
+
+          bindVideoAudioGraph();
+
+          els.barVideoStatus.textContent = `${file.name} (${formatTimecode(state.video.duration)})`;
+          els.videoMetaInfo.textContent = `${file.name}・${state.video.width}×${state.video.height}・${formatTimecode(state.video.duration)}`;
+          els.btnExtractAudio.disabled = false;
+
+          els.previewPlaceholder.classList.add("hidden");
+          els.audioOnlyStage.classList.add("hidden");
+          els.previewVideo.classList.remove("hidden");
+
+          syncVideoControlsUI();
+          seekTimeline(0);
+          showToast(`影片載入成功：${file.name}`, "success");
+
+          // 背景靜默解碼影片原音軌供混音使用
+          file.arrayBuffer().then((buf) => decodeAudioDataSafe(ensureAudioContext(), buf))
+            .then((decoded) => { state.video.audioBuffer = decoded; })
+            .catch(() => { state.video.audioBuffer = null; });
+        } catch (err) {
+          console.error(err);
+          showToast(err.message || "影片載入失敗", "error");
+        }
+      }
+
+      async function loadAudioFile(file) {
+        if (!file) return;
+        stopAllPlayback();
+        showToast("正在讀取並解碼音訊...", "info");
+
+        try {
+          const ctx = ensureAudioContext();
+          const arrayBuf = await file.arrayBuffer();
+          const audioBuffer = await decodeAudioDataSafe(ctx, arrayBuf);
+
+          if (state.audio.url) URL.revokeObjectURL(state.audio.url);
+          state.audio.file = file;
+          state.audio.url = URL.createObjectURL(file);
+
+          applyDecodedAudioBuffer(audioBuffer, file.name, file.size);
+          showToast(`音訊載入成功：${file.name} (${formatTimecode(audioBuffer.duration)})`, "success");
+        } catch (err) {
+          console.error("音訊解碼失敗:", err);
+          showToast(`音訊解碼失敗：${err.message || "格式不支援或檔案損毀"}`, "error");
+        }
+      }
+
+      function applyDecodedAudioBuffer(audioBuffer, displayName, fileSize = 0) {
+        state.audio.buffer = audioBuffer;
+        state.audio.duration = audioBuffer.duration;
+        state.audio.sampleRate = audioBuffer.sampleRate;
+        state.audio.channels = audioBuffer.numberOfChannels;
+        state.audio.inPoint = 0;
+        state.audio.outPoint = Number(audioBuffer.duration.toFixed(2));
+        state.audio.cursorTime = 0;
+        state.audio.peaks = computeWaveformPeaks(audioBuffer, 600);
+
+        els.barAudioStatus.textContent = `${displayName} (${formatTimecode(audioBuffer.duration)})`;
+        els.audioMetaInfo.textContent = `${displayName}・${(audioBuffer.sampleRate / 1000).toFixed(1)} kHz・${formatTimecode(audioBuffer.duration)}${fileSize ? `・${formatBytes(fileSize)}` : ""}`;
+        els.waveformEmptyHint.classList.add("hidden");
+
+        if (!state.video.file) {
+          els.previewPlaceholder.classList.add("hidden");
+          els.previewVideo.classList.add("hidden");
+          els.audioOnlyStage.classList.remove("hidden");
+        }
+
+        syncAudioControlsUI();
+        updateWaveformPlayheadDOM();
+        drawWaveform();
+        updateTimelineMetaUI();
+      }
+
+      async function extractAudioFromVideo() {
+        if (!state.video.file) {
+          showToast("請先匯入影片再擷取原音軌。", "warning");
+          return;
+        }
+        showToast("正在從影片擷取原音軌...", "info");
+        try {
+          let buffer = state.video.audioBuffer;
+          if (!buffer) {
+            const ctx = ensureAudioContext();
+            const arrayBuf = await state.video.file.arrayBuffer();
+            buffer = await decodeAudioDataSafe(ctx, arrayBuf);
+            state.video.audioBuffer = buffer;
+          }
+          const baseName = state.video.file.name.replace(/\.[^/.]+$/, "");
+          applyDecodedAudioBuffer(buffer, `${baseName}_原音軌.wav`);
+          showToast("已成功擷取影片原音軌至音訊軌道！", "success");
+        } catch (_) {
+          showToast("此影片不含音軌，或瀏覽器不支援直接解碼該音訊編碼。", "error");
+        }
+      }
+
+      function computeWaveformPeaks(buffer, bucketCount) {
+        const ch0 = buffer.getChannelData(0);
+        const ch1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch0;
+        const blockSize = Math.max(1, Math.floor(ch0.length / bucketCount));
+        const peaks = new Float32Array(bucketCount);
+        let globalMax = 0.01;
+        for (let i = 0; i < bucketCount; i++) {
+          const start = i * blockSize;
+          const end = Math.min(ch0.length, start + blockSize);
+          let maxVal = 0;
+          const step = Math.max(1, Math.floor((end - start) / 64));
+          for (let j = start; j < end; j += step) {
+            const v = Math.max(Math.abs(ch0[j]), Math.abs(ch1[j]));
+            if (v > maxVal) maxVal = v;
+          }
+          peaks[i] = maxVal;
+          if (maxVal > globalMax) globalMax = maxVal;
+        }
+        for (let i = 0; i < bucketCount; i++) peaks[i] /= globalMax;
+        return peaks;
+      }
+
+      /* =========================================================
+         6. 波形繪製與播放頭點擊／拖曳互動
+         ========================================================= */
+      function updateWaveformPlayheadDOM() {
+        const dur = state.audio.duration || 0;
+        const pct = dur > 0 ? clamp((state.audio.cursorTime / dur) * 100, 0, 100) : 0;
+        els.playheadLine.style.left = `${pct}%`;
+        els.playheadKnob.style.left = `${pct}%`;
+        els.audioCursorTimecode.textContent = formatTimecode(state.audio.cursorTime);
+      }
+
+      function drawWaveform() {
+        const canvas = els.waveformCanvas;
+        const rect = els.waveformBox.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+
+        ctx.fillStyle = "#0b0f1b";
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, h / 2);
+        ctx.lineTo(w, h / 2);
+        ctx.stroke();
+
+        const dur = state.audio.duration;
+        const peaks = state.audio.peaks;
+        if (!dur || !peaks || peaks.length === 0) return;
+
+        const inRatio = clamp(state.audio.inPoint / dur, 0, 1);
+        const outRatio = clamp(state.audio.outPoint / dur, 0, 1);
+        const inX = inRatio * w;
+        const outX = outRatio * w;
+
+        const barCount = peaks.length;
+        const barW = w / barCount;
+        for (let i = 0; i < barCount; i++) {
+          const x = i * barW;
+          const ratio = i / barCount;
+          const inSel = ratio >= inRatio && ratio <= outRatio;
+          const amp = Math.max(2, peaks[i] * (h * 0.82));
+          ctx.fillStyle = inSel ? "#10b981" : "#334155";
+          ctx.fillRect(x, (h - amp) / 2, Math.max(1, barW - 0.8), amp);
+        }
+
+        ctx.fillStyle = "rgba(16, 185, 129, 0.15)";
+        ctx.fillRect(inX, 0, Math.max(2, outX - inX), h);
+
+        const selW = Math.max(1, outX - inX);
+        const clipSec = Math.max(0.05, state.audio.outPoint - state.audio.inPoint);
+        const fadeInW = Math.min(selW * 0.5, (state.audio.fadeIn / clipSec) * selW);
+        const fadeOutW = Math.min(selW * 0.5, (state.audio.fadeOut / clipSec) * selW);
+
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(inX, h - 4);
+        ctx.lineTo(inX + fadeInW, 6);
+        ctx.lineTo(outX - fadeOutW, 6);
+        ctx.lineTo(outX, h - 4);
+        ctx.stroke();
+
+        ctx.fillStyle = "#6366f1";
+        ctx.fillRect(inX, 0, 2.5, h);
+        ctx.fillStyle = "#ec4899";
+        ctx.fillRect(Math.max(0, outX - 2.5), 0, 2.5, h);
+
+        updateWaveformPlayheadDOM();
+      }
+
+      function seekFromWaveformClientX(clientX) {
+        if (!state.audio.duration || !state.audio.buffer) return;
+        const rect = els.waveformBox.getBoundingClientRect();
+        if (rect.width <= 0) return;
+
+        const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+        const newAudioSec = Number((ratio * state.audio.duration).toFixed(2));
+        state.audio.cursorTime = newAudioSec;
+        updateWaveformPlayheadDOM();
+
+        const total = getTimelineDuration();
+        const mappedTimeline = clamp(state.audio.offset + Math.max(0, newAudioSec - state.audio.inPoint), 0, total);
+        state.playback.currentTime = mappedTimeline;
+
+        if (state.video.file && state.video.duration > 0) {
+          const targetVideoTime = clamp(state.video.inPoint + mappedTimeline * state.video.speed, state.video.inPoint, state.video.outPoint);
+          if (Math.abs(els.previewVideo.currentTime - targetVideoTime) > 0.02) {
+            els.previewVideo.currentTime = targetVideoTime;
+          }
+        }
+        updateTimelineMetaUI();
+
+        if (state.playback.isAuditioning) startAudioAudition(newAudioSec);
+        else if (state.playback.isPlaying) startBgmPlaybackAt(mappedTimeline);
+      }
+
+      function setupWaveformInteraction() {
+        let isDragging = false;
+        els.waveformBox.addEventListener("pointerdown", (e) => {
+          if (!state.audio.duration) return;
+          isDragging = true;
+          try { els.waveformBox.setPointerCapture(e.pointerId); } catch (_) {}
+          seekFromWaveformClientX(e.clientX);
+        });
+        els.waveformBox.addEventListener("pointermove", (e) => {
+          if (!isDragging) return;
+          seekFromWaveformClientX(e.clientX);
+        });
+        const endDrag = (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          try { els.waveformBox.releasePointerCapture(e.pointerId); } catch (_) {}
+        };
+        els.waveformBox.addEventListener("pointerup", endDrag);
+        els.waveformBox.addEventListener("pointercancel", endDrag);
+        window.addEventListener("resize", drawWaveform);
+      }
+
+      /* =========================================================
+         7. UI 控制項同步與雙軌播放引擎
+         ========================================================= */
+      function syncVideoControlsUI() {
+        const dur = state.video.duration || 0;
+        els.videoInSlider.max = dur || 10;
+        els.videoOutSlider.max = dur || 10;
+        els.videoInSlider.value = state.video.inPoint;
+        els.videoOutSlider.value = state.video.outPoint;
+        els.videoInNum.value = state.video.inPoint.toFixed(2);
+        els.videoOutNum.value = state.video.outPoint.toFixed(2);
+
+        const leftPct = dur > 0 ? (state.video.inPoint / dur) * 100 : 0;
+        const widthPct = dur > 0 ? ((state.video.outPoint - state.video.inPoint) / dur) * 100 : 100;
+        els.videoRangeFill.style.left = `${leftPct}%`;
+        els.videoRangeFill.style.width = `${Math.max(0, widthPct)}%`;
+
+        const trimmed = Math.max(0, (state.video.outPoint - state.video.inPoint) / state.video.speed);
+        els.videoTrimmedDur.textContent = `${trimmed.toFixed(2)} s`;
+        els.videoRangeSummary.textContent = `${state.video.inPoint.toFixed(2)}s → ${state.video.outPoint.toFixed(2)}s`;
+
+        els.videoSpeedSlider.value = state.video.speed;
+        els.videoSpeedVal.textContent = `${state.video.speed.toFixed(2)}x`;
+        els.chkVideoAudioEnable.checked = state.video.keepAudio;
+        els.videoVolSlider.value = Math.round(state.video.volume * 100);
+        els.videoVolVal.textContent = `${Math.round(state.video.volume * 100)}%`;
+        updateTimelineMetaUI();
+      }
+
+      function syncAudioControlsUI() {
+        const dur = state.audio.duration || 0;
+        els.audioInSlider.max = dur || 10;
+        els.audioOutSlider.max = dur || 10;
+        els.audioInSlider.value = state.audio.inPoint;
+        els.audioOutSlider.value = state.audio.outPoint;
+        els.audioInNum.value = state.audio.inPoint.toFixed(2);
+        els.audioOutNum.value = state.audio.outPoint.toFixed(2);
+        els.waveformEndTime.textContent = formatTimecode(dur);
+
+        const leftPct = dur > 0 ? (state.audio.inPoint / dur) * 100 : 0;
+        const widthPct = dur > 0 ? ((state.audio.outPoint - state.audio.inPoint) / dur) * 100 : 100;
+        els.audioRangeFill.style.left = `${leftPct}%`;
+        els.audioRangeFill.style.width = `${Math.max(0, widthPct)}%`;
+
+        const clipLen = Math.max(0, state.audio.outPoint - state.audio.inPoint);
+        els.audioTrimmedDur.textContent = `${clipLen.toFixed(2)} s`;
+        els.audioRangeSummary.textContent = `${state.audio.inPoint.toFixed(2)}s → ${state.audio.outPoint.toFixed(2)}s`;
+
+        els.audioOffsetNum.value = state.audio.offset.toFixed(2);
+        els.audioFadeInNum.value = state.audio.fadeIn.toFixed(2);
+        els.audioFadeOutNum.value = state.audio.fadeOut.toFixed(2);
+        els.chkAudioLoop.checked = state.audio.loop;
+        els.audioVolSlider.value = Math.round(state.audio.volume * 100);
+        els.audioVolVal.textContent = `${Math.round(state.audio.volume * 100)}%`;
+
+        drawWaveform();
+        updateTimelineMetaUI();
+      }
+
+      function updateTimelineMetaUI() {
+        const total = getTimelineDuration();
+        els.masterScrubber.max = Math.max(0.01, total);
+        els.timecodeTotal.textContent = formatTimecode(total);
+        els.timecodeCurrent.textContent = formatTimecode(state.playback.currentTime);
+        els.masterScrubber.value = clamp(state.playback.currentTime, 0, Math.max(0.01, total));
+
+        if (state.video.file && state.audio.buffer) els.previewModeTag.textContent = "雙軌混音同步";
+        else if (state.video.file) els.previewModeTag.textContent = "單軌影片模式";
+        else if (state.audio.buffer) els.previewModeTag.textContent = "純音訊模式";
+        else els.previewModeTag.textContent = "待機中";
+      }
+
+      function stopBgmNode() {
+        if (state.audioEngine.bgmSourceNode) {
+          try { state.audioEngine.bgmSourceNode.stop(); state.audioEngine.bgmSourceNode.disconnect(); } catch (_) {}
+          state.audioEngine.bgmSourceNode = null;
+        }
+        if (state.audioEngine.bgmGainNode) {
+          try { state.audioEngine.bgmGainNode.disconnect(); } catch (_) {}
+          state.audioEngine.bgmGainNode = null;
+        }
+      }
+
+      function stopAudioAudition() {
+        state.playback.isAuditioning = false;
+        if (state.playback.auditionRafId) { cancelAnimationFrame(state.playback.auditionRafId); state.playback.auditionRafId = 0; }
+        if (state.audioEngine.auditionSourceNode) {
+          try { state.audioEngine.auditionSourceNode.stop(); state.audioEngine.auditionSourceNode.disconnect(); } catch (_) {}
+          state.audioEngine.auditionSourceNode = null;
+        }
+        if (state.audioEngine.auditionGainNode) {
+          try { state.audioEngine.auditionGainNode.disconnect(); } catch (_) {}
+          state.audioEngine.auditionGainNode = null;
+        }
+        els.iconAuditionAudio.className = "fa-solid fa-headphones";
+        els.labelAuditionAudio.textContent = "從游標試聽音軌";
+      }
+
+      function startAudioAudition(startSec) {
+        if (!state.audio.buffer) {
+          showToast("請先匯入音訊或產生測試範例！", "warning");
+          return;
+        }
+        stopPlayback();
+        stopAudioAudition();
+
+        const ctx = ensureAudioContext();
+        const dur = state.audio.duration;
+        const safeStart = startSec >= dur - 0.03 ? 0 : clamp(startSec, 0, dur);
+
+        const src = ctx.createBufferSource();
+        src.buffer = state.audio.buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = state.audio.volume;
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(0, safeStart);
+
+        state.audioEngine.auditionSourceNode = src;
+        state.audioEngine.auditionGainNode = gain;
+        state.playback.isAuditioning = true;
+        state.playback.auditionStartAudioTime = safeStart;
+        state.playback.auditionStartCtxTime = ctx.currentTime;
+
+        els.iconAuditionAudio.className = "fa-solid fa-pause";
+        els.labelAuditionAudio.textContent = "暫停試聽";
+
+        const tick = () => {
+          if (!state.playback.isAuditioning) return;
+          const pos = state.playback.auditionStartAudioTime + (ctx.currentTime - state.playback.auditionStartCtxTime);
+          if (pos >= dur) {
+            state.audio.cursorTime = 0;
+            updateWaveformPlayheadDOM();
+            stopAudioAudition();
+            return;
+          }
+          state.audio.cursorTime = pos;
+          updateWaveformPlayheadDOM();
+          state.playback.auditionRafId = requestAnimationFrame(tick);
+        };
+        state.playback.auditionRafId = requestAnimationFrame(tick);
+      }
+
+      function startBgmPlaybackAt(timelineTime) {
+        stopBgmNode();
+        if (!state.audio.buffer) return;
+
+        const totalDur = getTimelineDuration();
+        const clipStart = state.audio.inPoint;
+        const clipEnd = Math.max(clipStart + 0.05, state.audio.outPoint);
+        const clipDur = clipEnd - clipStart;
+        const offset = state.audio.offset;
+
+        if (timelineTime >= totalDur) return;
+        const bgmPlayableEnd = state.audio.loop ? totalDur : Math.min(totalDur, offset + clipDur);
+        if (timelineTime >= bgmPlayableEnd) return;
+
+        const ctx = ensureAudioContext();
+        const source = ctx.createBufferSource();
+        source.buffer = state.audio.buffer;
+        if (state.audio.loop) {
+          source.loop = true;
+          source.loopStart = clipStart;
+          source.loopEnd = clipEnd;
+        }
+
+        const gainNode = ctx.createGain();
+        source.connect(gainNode);
+        gainNode.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        const delayBeforeStart = Math.max(0, offset - timelineTime);
+        const elapsedInBgm = Math.max(0, timelineTime - offset);
+        const bufferOffset = clipStart + (elapsedInBgm % clipDur);
+        const remainingPlayDur = bgmPlayableEnd - Math.max(timelineTime, offset);
+        if (remainingPlayDur <= 0.01) return;
+
+        const targetVol = state.audio.volume;
+        const fadeInDur = Math.min(state.audio.fadeIn, remainingPlayDur * 0.5);
+        const fadeOutDur = Math.min(state.audio.fadeOut, remainingPlayDur * 0.5);
+        const startAt = now + delayBeforeStart;
+        const endAt = startAt + remainingPlayDur;
+
+        gainNode.gain.cancelScheduledValues(now);
+        if (elapsedInBgm === 0 && fadeInDur > 0.02) {
+          gainNode.gain.setValueAtTime(0.0001, startAt);
+          gainNode.gain.linearRampToValueAtTime(targetVol, startAt + fadeInDur);
+        } else {
+          gainNode.gain.setValueAtTime(targetVol, startAt);
+        }
+        if (fadeOutDur > 0.02 && endAt - fadeOutDur > startAt) {
+          gainNode.gain.setValueAtTime(targetVol, endAt - fadeOutDur);
+          gainNode.gain.linearRampToValueAtTime(0.0001, endAt);
+        }
+
+        if (state.audio.loop) {
+          source.start(startAt, bufferOffset, remainingPlayDur);
+        } else {
+          const singleRem = Math.max(0.01, clipEnd - bufferOffset);
+          source.start(startAt, bufferOffset, Math.min(remainingPlayDur, singleRem));
+        }
+        state.audioEngine.bgmSourceNode = source;
+        state.audioEngine.bgmGainNode = gainNode;
+      }
+
+      function seekTimeline(newTime) {
+        const total = getTimelineDuration();
+        state.playback.currentTime = clamp(newTime, 0, total);
+
+        if (state.video.file && state.video.duration > 0) {
+          const targetVideoTime = clamp(state.video.inPoint + state.playback.currentTime * state.video.speed, state.video.inPoint, state.video.outPoint);
+          if (Math.abs(els.previewVideo.currentTime - targetVideoTime) > 0.02) {
+            els.previewVideo.currentTime = targetVideoTime;
+          }
+        }
+        if (state.audio.duration > 0) {
+          const clipDur = Math.max(0.05, state.audio.outPoint - state.audio.inPoint);
+          const rel = Math.max(0, state.playback.currentTime - state.audio.offset);
+          state.audio.cursorTime = state.audio.inPoint + (state.audio.loop ? (rel % clipDur) : Math.min(rel, clipDur));
+          updateWaveformPlayheadDOM();
+        }
+        updateTimelineMetaUI();
+        if (state.playback.isPlaying) startBgmPlaybackAt(state.playback.currentTime);
+      }
+
+      function startPlayback() {
+        const total = getTimelineDuration();
+        if (total <= 0) {
+          showToast("請先匯入影片或音訊素材，或點擊「產生測試範例」！", "warning");
+          return;
+        }
+        stopAudioAudition();
+        if (state.playback.currentTime >= total - 0.03) seekTimeline(0);
+
+        ensureAudioContext();
+        state.playback.isPlaying = true;
+        state.playback.lastFrameTs = performance.now();
+        els.iconPlayPause.className = "fa-solid fa-pause";
+        els.labelPlayPause.textContent = "暫停預覽";
+
+        if (state.video.file) {
+          els.previewVideo.playbackRate = state.video.speed;
+          updateVideoAudioGain();
+          els.previewVideo.play().catch(() => {});
+        }
+        startBgmPlaybackAt(state.playback.currentTime);
+        state.playback.rafId = requestAnimationFrame(playbackTick);
+      }
+
+      function stopPlayback() {
+        state.playback.isPlaying = false;
+        if (state.playback.rafId) { cancelAnimationFrame(state.playback.rafId); state.playback.rafId = 0; }
+        if (state.video.file && !els.previewVideo.paused) els.previewVideo.pause();
+        stopBgmNode();
+        els.iconPlayPause.className = "fa-solid fa-play";
+        els.labelPlayPause.textContent = "同步播放";
+      }
+
+      function stopAllPlayback() {
+        stopPlayback();
+        stopAudioAudition();
+      }
+
+      function playbackTick(nowTs) {
+        if (!state.playback.isPlaying) return;
+        const dt = Math.min(0.1, (nowTs - state.playback.lastFrameTs) / 1000);
+        state.playback.lastFrameTs = nowTs;
+        const total = getTimelineDuration();
+
+        if (state.video.file && !els.previewVideo.paused) {
+          state.playback.currentTime = clamp((els.previewVideo.currentTime - state.video.inPoint) / state.video.speed, 0, total);
+        } else {
+          state.playback.currentTime += dt;
+        }
+
+        if (!state.video.file && state.audio.buffer) {
+          const bars = els.audioVisualizerBars.children;
+          for (let i = 0; i < bars.length; i++) {
+            bars[i].style.height = `${(12 + Math.abs(Math.sin(nowTs * 0.008 + i * 1.1)) * 44).toFixed(0)}px`;
+          }
+        }
+
+        if (state.audio.duration > 0) {
+          const clipDur = Math.max(0.05, state.audio.outPoint - state.audio.inPoint);
+          const rel = Math.max(0, state.playback.currentTime - state.audio.offset);
+          state.audio.cursorTime = state.audio.inPoint + (state.audio.loop ? (rel % clipDur) : Math.min(rel, clipDur));
+          updateWaveformPlayheadDOM();
+        }
+        updateTimelineMetaUI();
+
+        if (state.playback.currentTime >= total - 0.015) {
+          if (els.chkPreviewLoop.checked) {
+            seekTimeline(0);
+            if (state.video.file) els.previewVideo.play().catch(() => {});
+            startBgmPlaybackAt(0);
+          } else {
+            stopPlayback();
+            seekTimeline(0);
+            return;
+          }
+        }
+        state.playback.rafId = requestAnimationFrame(playbackTick);
+      }
+
+      /* =========================================================
+         8. 離線混音渲染、MP3 / WAV / M4A 編碼與獨立音軌輸出
+         ========================================================= */
+      async function renderOfflineMixedAudio({ sourceMode, sampleRate, overrideDuration = null }) {
+        const totalDur = overrideDuration && overrideDuration > 0.05 ? overrideDuration : getTimelineDuration();
+        if (totalDur <= 0.05) throw new Error("目前時間軸長度為 0，無法輸出音訊。");
+
+        const hasVideoAudio = Boolean(state.video.audioBuffer && state.video.keepAudio && state.video.volume > 0);
+        const hasBgmAudio = Boolean(state.audio.buffer && state.audio.volume > 0);
+
+        if (sourceMode === "bgm" && !state.audio.buffer) throw new Error("尚未匯入配樂音訊。");
+        if (sourceMode === "video" && !state.video.audioBuffer) throw new Error("目前影片沒有可解碼的原音軌道。");
+        if (sourceMode === "mix" && !hasVideoAudio && !hasBgmAudio) throw new Error("雙軌皆無有效音訊或音量為 0%。");
+
+        const offlineCtx = new OfflineAudioContext(2, Math.ceil(totalDur * sampleRate), sampleRate);
+
+        if ((sourceMode === "mix" || sourceMode === "video") && state.video.audioBuffer && (sourceMode === "video" || state.video.keepAudio)) {
+          const vSrc = offlineCtx.createBufferSource();
+          vSrc.buffer = state.video.audioBuffer;
+          vSrc.playbackRate.value = state.video.speed;
+          const vGain = offlineCtx.createGain();
+          vGain.gain.value = sourceMode === "video" ? Math.max(0.01, state.video.volume) : state.video.volume;
+          vSrc.connect(vGain);
+          vGain.connect(offlineCtx.destination);
+          vSrc.start(0, state.video.inPoint, Math.max(0.05, state.video.outPoint - state.video.inPoint));
+        }
+
+        if ((sourceMode === "mix" || sourceMode === "bgm") && state.audio.buffer) {
+          const clipStart = state.audio.inPoint;
+          const clipEnd = Math.max(clipStart + 0.05, state.audio.outPoint);
+          const clipDur = clipEnd - clipStart;
+          const offset = state.audio.offset;
+          const playableEnd = state.audio.loop ? totalDur : Math.min(totalDur, offset + clipDur);
+          const playDur = playableEnd - offset;
+
+          if (playDur > 0.01) {
+            const bSrc = offlineCtx.createBufferSource();
+            bSrc.buffer = state.audio.buffer;
+            if (state.audio.loop) {
+              bSrc.loop = true;
+              bSrc.loopStart = clipStart;
+              bSrc.loopEnd = clipEnd;
+            }
+            const bGain = offlineCtx.createGain();
+            const targetVol = sourceMode === "bgm" ? Math.max(0.01, state.audio.volume) : state.audio.volume;
+            const fadeInDur = Math.min(state.audio.fadeIn, playDur * 0.5);
+            const fadeOutDur = Math.min(state.audio.fadeOut, playDur * 0.5);
+
+            if (fadeInDur > 0.01) {
+              bGain.gain.setValueAtTime(0.0001, offset);
+              bGain.gain.linearRampToValueAtTime(targetVol, offset + fadeInDur);
+            } else {
+              bGain.gain.setValueAtTime(targetVol, offset);
+            }
+            if (fadeOutDur > 0.01) {
+              bGain.gain.setValueAtTime(targetVol, playableEnd - fadeOutDur);
+              bGain.gain.linearRampToValueAtTime(0.0001, playableEnd);
+            }
+            bSrc.connect(bGain);
+            bGain.connect(offlineCtx.destination);
+            bSrc.start(offset, clipStart, playDur);
+          }
+        }
+
+        return await offlineCtx.startRendering();
+      }
+
+      function encodeAudioBufferToWavBlob(audioBuffer) {
+        const numCh = audioBuffer.numberOfChannels;
+        const sampleRate = audioBuffer.sampleRate;
+        const numFrames = audioBuffer.length;
+        const blockAlign = numCh * 2;
+        const dataSize = numFrames * blockAlign;
+        const buffer = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(buffer);
+        const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, numCh, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, dataSize, true);
+
+        const channels = [];
+        for (let c = 0; c < numCh; c++) channels.push(audioBuffer.getChannelData(c));
+        let off = 44;
+        for (let i = 0; i < numFrames; i++) {
+          for (let c = 0; c < numCh; c++) {
+            const s = clamp(channels[c][i], -1, 1);
+            view.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            off += 2;
+          }
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+
+      async function encodeAudioBufferToMp3Blob(audioBuffer, kbps, onProgress) {
+        const ok = await ensureLameJs();
+        if (!ok) throw new Error("MP3 編碼器 (lamejs) 載入失敗，請檢查網路或改選 WAV 格式。");
+
+        const numCh = Math.min(2, audioBuffer.numberOfChannels);
+        const sampleRate = audioBuffer.sampleRate;
+        const mp3Encoder = new window.lamejs.Mp3Encoder(numCh, sampleRate, kbps);
+
+        const toInt16 = (arr) => {
+          const out = new Int16Array(arr.length);
+          for (let i = 0; i < arr.length; i++) {
+            const s = clamp(arr[i], -1, 1);
+            out[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+          }
+          return out;
+        };
+        const left = toInt16(audioBuffer.getChannelData(0));
+        const right = numCh > 1 ? toInt16(audioBuffer.getChannelData(1)) : left;
+
+        const chunks = [];
+        const frameBlock = 1152;
+        const batchFrames = 40;
+        const total = left.length;
+
+        for (let i = 0; i < total; ) {
+          if (state.exportTask.cancelled) throw new Error("已取消匯出");
+          for (let b = 0; b < batchFrames && i < total; b++, i += frameBlock) {
+            const end = Math.min(i + frameBlock, total);
+            const buf = numCh > 1
+              ? mp3Encoder.encodeBuffer(left.subarray(i, end), right.subarray(i, end))
+              : mp3Encoder.encodeBuffer(left.subarray(i, end));
+            if (buf.length > 0) chunks.push(new Uint8Array(buf));
+          }
+          if (onProgress) onProgress(clamp(i / total, 0, 1));
+          await new Promise((r) => setTimeout(r, 0));
+        }
+        const flushed = mp3Encoder.flush();
+        if (flushed.length > 0) chunks.push(new Uint8Array(flushed));
+        return new Blob(chunks, { type: "audio/mpeg" });
+      }
+
+      async function encodeAudioBufferToM4aBlob(audioBuffer, onProgress) {
+        const muxOk = await ensureMp4Muxer();
+        const numCh = Math.min(2, audioBuffer.numberOfChannels);
+        const sr = audioBuffer.sampleRate;
+        const aacCfg = await probeAacConfig(sr, numCh);
+        if (!muxOk || !aacCfg) throw new Error("目前瀏覽器不支援 WebCodecs AAC，請改選 MP3 或 WAV。");
+
+        const target = new window.Mp4Muxer.ArrayBufferTarget();
+        const muxer = new window.Mp4Muxer.Muxer({
+          target,
+          audio: { codec: "aac", numberOfChannels: numCh, sampleRate: sr },
+          fastStart: "in-memory"
+        });
+
+        let encErr = null;
+        const enc = new AudioEncoder({
+          output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+          error: (e) => { encErr = e; }
+        });
+        enc.configure(aacCfg);
+
+        const total = audioBuffer.length;
+        const step = 4096;
+        const chs = [];
+        for (let c = 0; c < numCh; c++) chs.push(audioBuffer.getChannelData(c));
+
+        for (let off = 0; off < total; off += step) {
+          if (state.exportTask.cancelled) throw new Error("已取消匯出");
+          if (encErr) throw encErr;
+          const count = Math.min(step, total - off);
+          const planar = new Float32Array(count * numCh);
+          for (let c = 0; c < numCh; c++) planar.set(chs[c].subarray(off, off + count), c * count);
+          const ad = new AudioData({
+            format: "f32-planar",
+            sampleRate: sr,
+            numberOfFrames: count,
+            numberOfChannels: numCh,
+            timestamp: Math.round((off * 1_000_000) / sr),
+            data: planar
+          });
+          enc.encode(ad);
+          ad.close();
+          if (onProgress) onProgress(clamp((off + count) / total, 0, 1));
+          if (enc.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10));
+        }
+
+        await enc.flush();
+        enc.close();
+        muxer.finalize();
+        return new Blob([target.buffer], { type: "audio/mp4" });
+      }
+
+      async function handleExportAudio() {
+        stopAllPlayback();
+        if (!state.audio.buffer && !state.video.audioBuffer) {
+          showToast("目前沒有可輸出的音軌素材，請先匯入音訊或影片！", "warning");
+          return;
+        }
+        const sourceMode = els.exportAudioSource.value;
+        const format = els.exportAudioFormat.value;
+        const kbps = Number(els.exportAudioBitrate.value) || 192;
+        const sampleRate = format === "mp3" ? 44100 : (Number(els.exportAudioRate.value) || 48000);
+
+        state.exportTask.cancelled = false;
+        showProgress("正在渲染獨立音軌", "離線混音運算中...", 15);
+
+        try {
+          const rendered = await renderOfflineMixedAudio({ sourceMode, sampleRate });
+          if (state.exportTask.cancelled) return;
+
+          let blob = null;
+          let metaDesc = "";
+          if (format === "mp3") {
+            updateProgress(`正在以 ${kbps} kbps 編碼 MP3...`, 25);
+            blob = await encodeAudioBufferToMp3Blob(rendered, kbps, (r) => updateProgress(`MP3 編碼中 (${Math.round(r * 100)}%)...`, 25 + r * 70));
+            metaDesc = `MP3・${kbps} kbps・${formatTimecode(rendered.duration)}`;
+          } else if (format === "m4a") {
+            updateProgress("正在以 WebCodecs AAC 編碼 M4A...", 25);
+            blob = await encodeAudioBufferToM4aBlob(rendered, (r) => updateProgress(`M4A 編碼中 (${Math.round(r * 100)}%)...`, 25 + r * 70));
+            metaDesc = `M4A (AAC)・${(sampleRate / 1000).toFixed(1)} kHz・${formatTimecode(rendered.duration)}`;
+          } else {
+            updateProgress("正在封裝 16-bit PCM WAV...", 80);
+            blob = encodeAudioBufferToWavBlob(rendered);
+            metaDesc = `WAV (PCM)・${(sampleRate / 1000).toFixed(1)} kHz・${formatTimecode(rendered.duration)}`;
+          }
+
+          if (state.exportTask.cancelled) return;
+          const url = registerBlobUrl(URL.createObjectURL(blob));
+          const fileName = `WebMediaStudio_${sourceMode}_${Date.now()}.${format}`;
+          els.audioResultPlayer.src = url;
+          els.audioResultDownload.href = url;
+          els.audioResultDownload.download = fileName;
+          els.audioResultDlText.textContent = `下載 ${format.toUpperCase()} 音檔 (${formatBytes(blob.size)})`;
+          els.audioResultMeta.textContent = metaDesc;
+          els.audioResultBox.classList.remove("hidden");
+
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fileName;
+          a.click();
+
+          showProgressComplete(`獨立音軌 (${format.toUpperCase()}) 渲染完成！`, url, fileName);
+          showToast(`獨立音軌輸出成功 (${format.toUpperCase()})！`, "success");
+        } catch (err) {
+          console.error(err);
+          if (!state.exportTask.cancelled) showProgressError(err.message || "音軌輸出失敗");
+        }
+      }
+
+      /* =========================================================
+         9. 影片合成輸出：WebCodecs 逐幀離線 MP4 + WebM 備援
+         ========================================================= */
+      function computeTargetResolution(srcW, srcH, resSetting) {
+        const bw = srcW || 1280;
+        const bh = srcH || 720;
+        if (resSetting === "original") {
+          return { width: Math.max(2, Math.floor(bw / 2) * 2), height: Math.max(2, Math.floor(bh / 2) * 2) };
+        }
+        const shortSide = Number(resSetting);
+        const scale = bw >= bh ? shortSide / bh : shortSide / bw;
+        return {
+          width: Math.max(2, Math.floor((bw * scale) / 2) * 2),
+          height: Math.max(2, Math.floor((bh * scale) / 2) * 2)
+        };
+      }
+
+      function seekVideoFrame(videoEl, targetTime) {
+        return new Promise((resolve) => {
+          const safeT = clamp(targetTime, 0, Math.max(0, (videoEl.duration || 0) - 0.001));
+          if (Math.abs(videoEl.currentTime - safeT) < 0.0015 && videoEl.readyState >= 2) {
+            return resolve();
+          }
+          let doneFlag = false;
+          const finish = () => {
+            if (doneFlag) return;
+            doneFlag = true;
+            clearTimeout(timer);
+            videoEl.removeEventListener("seeked", onSeeked);
+            resolve();
+          };
+          const onSeeked = () => {
+            if (typeof videoEl.requestVideoFrameCallback === "function") {
+              const rT = setTimeout(finish, 55);
+              videoEl.requestVideoFrameCallback(() => { clearTimeout(rT); finish(); });
+            } else {
+              requestAnimationFrame(finish);
+            }
+          };
+          const timer = setTimeout(finish, 1500);
+          videoEl.addEventListener("seeked", onSeeked, { once: true });
+          try { videoEl.currentTime = safeT; } catch (_) { finish(); }
+        });
+      }
+
+      async function exportVideoFallbackWebM({ videoEl, width, height, fps, bitrate, durationMode, exportDuration, mixedBuffer }) {
+        const canvas = els.exportLiveCanvas;
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const totalFrames = Math.max(1, Math.round(exportDuration * fps));
+        els.exportFrameCount.textContent = `0 / ${totalFrames}`;
+        els.exportLivePreviewWrap.classList.remove("hidden");
+
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const aCtx = new AudioCtx();
+        const dest = aCtx.createMediaStreamDestination();
+        let srcNode = null;
+        if (mixedBuffer) {
+          srcNode = aCtx.createBufferSource();
+          srcNode.buffer = mixedBuffer;
+          srcNode.connect(dest);
+        }
+
+        const cStream = canvas.captureStream(0);
+        const vTrack = cStream.getVideoTracks()[0];
+        const stream = new MediaStream([vTrack, ...(mixedBuffer ? dest.stream.getAudioTracks() : [])]);
+        const mime = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+        const rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: bitrate }) : new MediaRecorder(stream, { videoBitsPerSecond: bitrate });
+        state.exportTask.recorder = rec;
+
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+        const donePromise = new Promise((resolve, reject) => {
+          rec.onstop = () => resolve(new Blob(chunks, { type: rec.mimeType || "video/webm" }));
+          rec.onerror = (e) => reject(e.error || new Error("WebM 錄製中斷"));
+        });
+
+        await seekVideoFrame(videoEl, state.video.inPoint);
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(videoEl, 0, 0, width, height);
+
+        videoEl.playbackRate = state.video.speed;
+        await videoEl.play();
+        rec.start(250);
+        if (srcNode) srcNode.start(0);
+
+        const startWall = performance.now();
+        let frameCount = 0;
+
+        await new Promise((resolve) => {
+          const step = () => {
+            if (state.exportTask.cancelled) return resolve();
+            const elapsed = (performance.now() - startWall) / 1000;
+            ctx.fillStyle = "#000";
+            ctx.fillRect(0, 0, width, height);
+            if (videoEl.readyState >= 2) ctx.drawImage(videoEl, 0, 0, width, height);
+            if (vTrack && typeof vTrack.requestFrame === "function") {
+              try { vTrack.requestFrame(); } catch (_) {}
+            }
+            if (durationMode === "audio-loop-video" && (videoEl.currentTime >= state.video.outPoint - 0.04 || videoEl.ended)) {
+              videoEl.currentTime = state.video.inPoint;
+              videoEl.play().catch(() => {});
+            }
+            frameCount++;
+            els.exportFrameCount.textContent = `${frameCount} / ${totalFrames}`;
+            els.exportLiveTimecode.textContent = formatTimecode(Math.min(elapsed, exportDuration));
+            updateProgress(`WebM 備援錄製中...`, 20 + clamp(elapsed / exportDuration, 0, 1) * 75);
+
+            if (elapsed >= exportDuration - 0.02 || (durationMode === "video" && (videoEl.currentTime >= state.video.outPoint - 0.03 || videoEl.ended))) {
+              resolve();
+            } else {
+              requestAnimationFrame(step);
+            }
+          };
+          requestAnimationFrame(step);
+        });
+
+        videoEl.pause();
+        if (srcNode) try { srcNode.stop(); } catch (_) {}
+        if (rec.state !== "inactive") rec.stop();
+        const blob = await donePromise;
+        await aCtx.close().catch(() => {});
+        return { blob, ext: "webm", frameCount };
+      }
+
+      async function handleExportVideo() {
+        if (!state.video.url || state.video.duration <= 0) {
+          showToast("請先匯入影片，或點擊上方「✨ 產生測試範例」！", "warning");
+          return;
+        }
+        stopAllPlayback();
+        state.exportTask.cancelled = false;
+
+        const engineMode = els.exportVideoFormat.value;
+        const fps = Number(els.exportVideoFps.value) || 30;
+        const bitrate = Number(els.exportVideoBitrate.value) || 4000000;
+        const durationMode = els.exportDurationMode.value;
+        const hasAudio = Boolean(state.audio.buffer && state.audio.duration > 0);
+
+        const videoTrimDur = Math.max(0.05, (state.video.outPoint - state.video.inPoint) / state.video.speed);
+        const audioTrimDur = hasAudio ? Math.max(0.05, state.audio.offset + (state.audio.outPoint - state.audio.inPoint)) : 0;
+        const exportDuration = (durationMode === "audio-loop-video" && hasAudio) ? Math.max(videoTrimDur, audioTrimDur) : videoTrimDur;
+
+        const { width, height } = computeTargetResolution(state.video.width, state.video.height, els.exportVideoRes.value);
+        const totalFrames = Math.max(1, Math.round(exportDuration * fps));
+
+        showProgress("正在合成輸出影片", `${width}×${height} @ ${fps}fps・共 ${totalFrames} 幀`, 5);
+
+        const videoEl = els.previewVideo;
+        const savedTime = videoEl.currentTime;
+        const savedRate = videoEl.playbackRate;
+        const savedMuted = videoEl.muted;
+        videoEl.pause();
+        videoEl.muted = true;
+
+        let videoEncoder = null;
+        let audioEncoder = null;
+
+        try {
+          updateProgress("離線混音雙軌音訊...", 10);
+          let mixedBuffer = null;
+          try {
+            mixedBuffer = await renderOfflineMixedAudio({ sourceMode: "mix", sampleRate: 48000, overrideDuration: exportDuration });
+          } catch (_) {
+            mixedBuffer = null;
+          }
+          if (state.exportTask.cancelled) return;
+
+          const muxOk = engineMode === "webcodecs-mp4" ? await ensureMp4Muxer() : false;
+          const h264Cfg = muxOk ? await probeH264Config(width, height, bitrate, fps) : null;
+
+          let finalBlob = null;
+          let actualExt = "mp4";
+          let encodedFrames = 0;
+
+          if (!h264Cfg) {
+            if (engineMode === "webcodecs-mp4") showToast("瀏覽器不支援 WebCodecs H.264，自動切換 WebM 備援模式。", "warning");
+            const res = await exportVideoFallbackWebM({ videoEl, width, height, fps, bitrate, durationMode, exportDuration, mixedBuffer });
+            finalBlob = res.blob;
+            actualExt = res.ext;
+            encodedFrames = res.frameCount;
+          } else {
+            const canvas = els.exportLiveCanvas;
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d", { alpha: false });
+            els.exportFrameCount.textContent = `0 / ${totalFrames}`;
+            els.exportLiveTimecode.textContent = "00:00.00";
+            els.exportLivePreviewWrap.classList.remove("hidden");
+
+            const aacCfg = mixedBuffer ? await probeAacConfig(mixedBuffer.sampleRate, Math.min(2, mixedBuffer.numberOfChannels)) : null;
+            const target = new window.Mp4Muxer.ArrayBufferTarget();
+            const muxOpts = { target, video: { codec: "avc", width, height }, fastStart: "in-memory" };
+            if (aacCfg) muxOpts.audio = { codec: "aac", numberOfChannels: aacCfg.numberOfChannels, sampleRate: aacCfg.sampleRate };
+            const muxer = new window.Mp4Muxer.Muxer(muxOpts);
+
+            let encErr = null;
+            videoEncoder = new VideoEncoder({
+              output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+              error: (e) => { encErr = e; }
+            });
+            videoEncoder.configure(h264Cfg);
+
+            if (aacCfg) {
+              audioEncoder = new AudioEncoder({
+                output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+                error: (e) => { encErr = e; }
+              });
+              audioEncoder.configure(aacCfg);
+            }
+
+            const frameDurUs = Math.round(1_000_000 / fps);
+            const keyInterval = Math.max(1, fps * 2);
+
+            for (let i = 0; i < totalFrames; i++) {
+              if (state.exportTask.cancelled) break;
+              if (encErr) throw encErr;
+              while (videoEncoder.encodeQueueSize > 5) {
+                if (state.exportTask.cancelled) break;
+                await new Promise((r) => setTimeout(r, 15));
+              }
+              if (state.exportTask.cancelled) break;
+
+              const elapsedSec = i / fps;
+              const localSec = durationMode === "audio-loop-video" ? (elapsedSec % videoTrimDur) : Math.min(elapsedSec, videoTrimDur);
+              const targetT = clamp(state.video.inPoint + localSec * state.video.speed, state.video.inPoint, Math.max(state.video.inPoint, state.video.outPoint - 0.001));
+
+              await seekVideoFrame(videoEl, targetT);
+              if (state.exportTask.cancelled) break;
+
+              ctx.fillStyle = "#000000";
+              ctx.fillRect(0, 0, width, height);
+              ctx.drawImage(videoEl, 0, 0, width, height);
+
+              const vf = new VideoFrame(canvas, { timestamp: Math.round((i * 1_000_000) / fps), duration: frameDurUs });
+              videoEncoder.encode(vf, { keyFrame: i % keyInterval === 0 });
+              vf.close();
+
+              encodedFrames = i + 1;
+              els.exportFrameCount.textContent = `${encodedFrames} / ${totalFrames}`;
+              els.exportLiveTimecode.textContent = formatTimecode(elapsedSec);
+              updateProgress(`逐幀編碼中 (${encodedFrames}/${totalFrames})`, 15 + (encodedFrames / totalFrames) * 72);
+            }
+
+            if (state.exportTask.cancelled) return;
+
+            if (audioEncoder && mixedBuffer) {
+              updateProgress("正在編碼 AAC 音軌...", 89);
+              const numCh = aacCfg.numberOfChannels;
+              const sr = aacCfg.sampleRate;
+              const totalAudio = mixedBuffer.length;
+              const step = 4096;
+              const chData = [];
+              for (let c = 0; c < numCh; c++) chData.push(mixedBuffer.getChannelData(c));
+
+              for (let off = 0; off < totalAudio; off += step) {
+                if (state.exportTask.cancelled) break;
+                if (encErr) throw encErr;
+                const count = Math.min(step, totalAudio - off);
+                const planar = new Float32Array(count * numCh);
+                for (let c = 0; c < numCh; c++) planar.set(chData[c].subarray(off, off + count), c * count);
+                const ad = new AudioData({
+                  format: "f32-planar",
+                  sampleRate: sr,
+                  numberOfFrames: count,
+                  numberOfChannels: numCh,
+                  timestamp: Math.round((off * 1_000_000) / sr),
+                  data: planar
+                });
+                audioEncoder.encode(ad);
+                ad.close();
+                if (audioEncoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10));
+              }
+            }
+
+            if (state.exportTask.cancelled) return;
+            updateProgress("封裝標準 MP4 檔案...", 96);
+            await videoEncoder.flush();
+            if (audioEncoder) await audioEncoder.flush();
+            muxer.finalize();
+            finalBlob = new Blob([target.buffer], { type: "video/mp4" });
+            actualExt = "mp4";
+          }
+
+          if (state.exportTask.cancelled || !finalBlob) return;
+          const url = registerBlobUrl(URL.createObjectURL(finalBlob));
+          const fileName = `WebMediaStudio_${width}x${height}_${Date.now()}.${actualExt}`;
+          els.videoResultPlayer.src = url;
+          els.videoResultDownload.href = url;
+          els.videoResultDownload.download = fileName;
+          els.videoResultDlText.textContent = `下載 ${actualExt.toUpperCase()} 影片 (${formatBytes(finalBlob.size)})`;
+          els.videoResultMeta.textContent = `${actualExt.toUpperCase()}・${width}×${height}・${fps}fps・共 ${encodedFrames} 幀`;
+          els.videoResultBox.classList.remove("hidden");
+
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fileName;
+          a.click();
+
+          showProgressComplete(`影片合成完成 (${actualExt.toUpperCase()}，共 ${encodedFrames} 幀)！`, url, fileName);
+          showToast(`影片合成成功 (${actualExt.toUpperCase()})！`, "success");
+        } catch (err) {
+          console.error(err);
+          if (!state.exportTask.cancelled) showProgressError(err.message || "影片合成發生異常");
+        } finally {
+          state.exportTask.recorder = null;
+          if (videoEncoder) try { videoEncoder.close(); } catch (_) {}
+          if (audioEncoder) try { audioEncoder.close(); } catch (_) {}
+          videoEl.muted = savedMuted;
+          videoEl.playbackRate = savedRate;
+          try { videoEl.currentTime = savedTime; } catch (_) {}
+        }
+      }
+
+      /* =========================================================
+         10. 一鍵產生測試範例素材
+         ========================================================= */
+      async function generateDemoMedia() {
+        stopAllPlayback();
+        showProgress("正在產生測試範例", "合成 4.5 秒八音盒配樂與 5 秒動畫影片...", 20);
+
+        try {
+          const sr = 48000;
+          const offlineCtx = new OfflineAudioContext(2, Math.ceil(sr * 4.5), sr);
+          const notes = [
+            { f: 523.25, t: 0.0, d: 0.35 }, { f: 659.25, t: 0.35, d: 0.35 },
+            { f: 783.99, t: 0.70, d: 0.35 }, { f: 1046.5, t: 1.05, d: 0.55 },
+            { f: 880.00, t: 1.65, d: 0.35 }, { f: 783.99, t: 2.00, d: 0.45 },
+            { f: 659.25, t: 2.50, d: 0.35 }, { f: 587.33, t: 2.85, d: 0.35 },
+            { f: 659.25, t: 3.20, d: 0.35 }, { f: 523.25, t: 3.60, d: 0.80 }
+          ];
+          notes.forEach((n) => {
+            const osc = offlineCtx.createOscillator();
+            const g = offlineCtx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(n.f, n.t);
+            g.gain.setValueAtTime(0.0001, n.t);
+            g.gain.linearRampToValueAtTime(0.28, n.t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0008, n.t + n.d);
+            osc.connect(g);
+            g.connect(offlineCtx.destination);
+            osc.start(n.t);
+            osc.stop(n.t + n.d + 0.02);
+          });
+          const bgmBuf = await offlineCtx.startRendering();
+          const bgmFile = new File([encodeAudioBufferToWavBlob(bgmBuf)], "範例_輕快八音盒.wav", { type: "audio/wav" });
+
+          updateProgress("生成 5 秒動態彩色影片...", 50);
+          const canvas = document.createElement("canvas");
+          canvas.width = 960;
+          canvas.height = 540;
+          const ctx = canvas.getContext("2d");
+
+          const stream = canvas.captureStream(30);
+          const mime = ["video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+          const rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          const chunks = [];
+          rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+          const done = new Promise((r) => { rec.onstop = () => r(new Blob(chunks, { type: rec.mimeType || "video/webm" })); });
+
+          rec.start(200);
+          const startTs = performance.now();
+          await new Promise((resolve) => {
+            const step = () => {
+              const t = (performance.now() - startTs) / 1000;
+              const hue = (t * 60) % 360;
+              const grad = ctx.createLinearGradient(0, 0, 960, 540);
+              grad.addColorStop(0, `hsl(${hue}, 68%, 26%)`);
+              grad.addColorStop(1, `hsl(${(hue + 95) % 360}, 72%, 18%)`);
+              ctx.fillStyle = grad;
+              ctx.fillRect(0, 0, 960, 540);
+
+              ctx.beginPath();
+              ctx.arc(480 + Math.cos(t * 2.6) * 270, 270 + Math.sin(t * 3.8) * 115, 46, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(255,255,255,0.92)";
+              ctx.fill();
+
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "bold 36px JetBrains Mono, monospace";
+              ctx.textAlign = "center";
+              ctx.fillText(`DEMO VIDEO  ${t.toFixed(2)}s`, 480, 280);
+
+              if (t >= 5.0) resolve();
+              else requestAnimationFrame(step);
+            };
+            requestAnimationFrame(step);
+          });
+
+          rec.stop();
+          const vidBlob = await done;
+          const vidFile = new File([vidBlob], "範例_動態光影短片.webm", { type: vidBlob.type || "video/webm" });
+
+          await loadVideoFile(vidFile);
+          await loadAudioFile(bgmFile);
+          hideProgress();
+        } catch (err) {
+          console.error(err);
+          showProgressError("產生範例失敗：" + (err.message || err));
+        }
+      }
+
+      /* =========================================================
+         11. 同步事件綁定（DOMContentLoaded 立即完成）
+         ========================================================= */
+      function bindDropzone(zoneEl, onFile) {
+        if (!zoneEl) return;
+        zoneEl.addEventListener("dragover", (e) => { e.preventDefault(); zoneEl.classList.add("dropzone-active"); });
+        zoneEl.addEventListener("dragleave", () => zoneEl.classList.remove("dropzone-active"));
+        zoneEl.addEventListener("drop", (e) => {
+          e.preventDefault();
+          zoneEl.classList.remove("dropzone-active");
+          const file = e.dataTransfer?.files?.[0];
+          if (file) onFile(file);
+        });
+      }
+
+      // 檔案選擇器 change 事件（立即重設 input.value = '' 允許重複選同一檔案）
+      els.inputVideo.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) loadVideoFile(file);
+      });
+      els.inputAudio.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) loadAudioFile(file);
+      });
+
+      bindDropzone(els.videoDropzone, loadVideoFile);
+      bindDropzone(els.audioDropzone, loadAudioFile);
+
+      els.btnGenerateDemo.addEventListener("click", generateDemoMedia);
+      els.btnExtractAudio.addEventListener("click", extractAudioFromVideo);
+
+      els.btnResetAll.addEventListener("click", () => {
+        stopAllPlayback();
+        state.exportTask.activeUrls.forEach((u) => URL.revokeObjectURL(u));
+        state.exportTask.activeUrls = [];
+        if (state.video.url) URL.revokeObjectURL(state.video.url);
+        if (state.audio.url) URL.revokeObjectURL(state.audio.url);
+
+        Object.assign(state.video, { file: null, url: null, duration: 0, inPoint: 0, outPoint: 0, speed: 1, keepAudio: true, volume: 1, audioBuffer: null });
+        Object.assign(state.audio, { file: null, url: null, duration: 0, buffer: null, peaks: [], inPoint: 0, outPoint: 0, offset: 0, loop: true, fadeIn: 0.3, fadeOut: 0.5, volume: 1, cursorTime: 0 });
+        state.playback.currentTime = 0;
+
+        els.previewVideo.src = "";
+        els.previewVideo.classList.add("hidden");
+        els.audioOnlyStage.classList.add("hidden");
+        els.previewPlaceholder.classList.remove("hidden");
+        els.barVideoStatus.textContent = "點擊選擇或拖曳影片檔";
+        els.barAudioStatus.textContent = "點擊選擇或拖曳音樂檔";
+        els.videoMetaInfo.textContent = "尚未載入影片";
+        els.audioMetaInfo.textContent = "尚未載入音訊";
+        els.btnExtractAudio.disabled = true;
+        els.waveformEmptyHint.classList.remove("hidden");
+        els.audioResultBox.classList.add("hidden");
+        els.videoResultBox.classList.add("hidden");
+
+        syncVideoControlsUI();
+        syncAudioControlsUI();
+        updateWaveformPlayheadDOM();
+        showToast("已清空所有素材與設定", "info");
+      });
+
+      els.btnPlayPause.addEventListener("click", () => state.playback.isPlaying ? stopPlayback() : startPlayback());
+      els.btnJumpStart.addEventListener("click", () => seekTimeline(0));
+      els.btnStepBack.addEventListener("click", () => seekTimeline(state.playback.currentTime - 0.1));
+      els.btnStepForward.addEventListener("click", () => seekTimeline(state.playback.currentTime + 0.1));
+      els.masterScrubber.addEventListener("input", (e) => seekTimeline(Number(e.target.value)));
+      els.btnAuditionAudio.addEventListener("click", () => state.playback.isAuditioning ? stopAudioAudition() : startAudioAudition(state.audio.cursorTime));
+
+      const setVideoIn = (v) => {
+        state.video.inPoint = Number(clamp(v, 0, Math.max(0, state.video.outPoint - 0.05)).toFixed(2));
+        syncVideoControlsUI();
+        seekTimeline(0);
+      };
+      const setVideoOut = (v) => {
+        state.video.outPoint = Number(clamp(v, state.video.inPoint + 0.05, state.video.duration).toFixed(2));
+        syncVideoControlsUI();
+        seekTimeline(Math.min(state.playback.currentTime, getTimelineDuration()));
+      };
+      els.videoInSlider.addEventListener("input", (e) => setVideoIn(Number(e.target.value)));
+      els.videoOutSlider.addEventListener("input", (e) => setVideoOut(Number(e.target.value)));
+      els.videoInNum.addEventListener("change", (e) => setVideoIn(Number(e.target.value)));
+      els.videoOutNum.addEventListener("change", (e) => setVideoOut(Number(e.target.value)));
+      els.btnVideoInNow.addEventListener("click", () => { if (state.video.file) setVideoIn(els.previewVideo.currentTime); });
+      els.btnVideoOutNow.addEventListener("click", () => { if (state.video.file) setVideoOut(els.previewVideo.currentTime); });
+
+      els.videoSpeedSlider.addEventListener("input", (e) => {
+        state.video.speed = Number(e.target.value);
+        els.previewVideo.playbackRate = state.video.speed;
+        syncVideoControlsUI();
+        if (state.playback.isPlaying) startBgmPlaybackAt(state.playback.currentTime);
+      });
+      els.chkVideoAudioEnable.addEventListener("change", (e) => { state.video.keepAudio = e.target.checked; updateVideoAudioGain(); });
+      els.videoVolSlider.addEventListener("input", (e) => {
+        state.video.volume = Number(e.target.value) / 100;
+        els.videoVolVal.textContent = `${e.target.value}%`;
+        updateVideoAudioGain();
+      });
+
+      const setAudioIn = (v) => {
+        state.audio.inPoint = Number(clamp(v, 0, Math.max(0, state.audio.outPoint - 0.05)).toFixed(2));
+        syncAudioControlsUI();
+        if (state.playback.isPlaying) startBgmPlaybackAt(state.playback.currentTime);
+      };
+      const setAudioOut = (v) => {
+        state.audio.outPoint = Number(clamp(v, state.audio.inPoint + 0.05, state.audio.duration).toFixed(2));
+        syncAudioControlsUI();
+        if (state.playback.isPlaying) startBgmPlaybackAt(state.playback.currentTime);
+      };
+      els.audioInSlider.addEventListener("input", (e) => setAudioIn(Number(e.target.value)));
+      els.audioOutSlider.addEventListener("input", (e) => setAudioOut(Number(e.target.value)));
+      els.audioInNum.addEventListener("change", (e) => setAudioIn(Number(e.target.value)));
+      els.audioOutNum.addEventListener("change", (e) => setAudioOut(Number(e.target.value)));
+      els.btnAudioInNow.addEventListener("click", () => { if (state.audio.duration) setAudioIn(state.audio.cursorTime); });
+      els.btnAudioOutNow.addEventListener("click", () => { if (state.audio.duration) setAudioOut(state.audio.cursorTime); });
+
+      els.audioOffsetNum.addEventListener("change", (e) => { state.audio.offset = Math.max(0, Number(e.target.value) || 0); syncAudioControlsUI(); });
+      els.audioFadeInNum.addEventListener("change", (e) => { state.audio.fadeIn = clamp(Number(e.target.value) || 0, 0, 30); syncAudioControlsUI(); });
+      els.audioFadeOutNum.addEventListener("change", (e) => { state.audio.fadeOut = clamp(Number(e.target.value) || 0, 0, 30); syncAudioControlsUI(); });
+      els.chkAudioLoop.addEventListener("change", (e) => { state.audio.loop = e.target.checked; syncAudioControlsUI(); });
+      els.audioVolSlider.addEventListener("input", (e) => {
+        state.audio.volume = Number(e.target.value) / 100;
+        els.audioVolVal.textContent = `${e.target.value}%`;
+        if (state.audioEngine.bgmGainNode && state.audioEngine.ctx) state.audioEngine.bgmGainNode.gain.setTargetAtTime(state.audio.volume, state.audioEngine.ctx.currentTime, 0.015);
+        if (state.audioEngine.auditionGainNode && state.audioEngine.ctx) state.audioEngine.auditionGainNode.gain.setTargetAtTime(state.audio.volume, state.audioEngine.ctx.currentTime, 0.015);
+      });
+
+      els.exportAudioFormat.addEventListener("change", () => {
+        const isMp3 = els.exportAudioFormat.value === "mp3";
+        els.mp3BitrateWrap.classList.toggle("hidden", !isMp3);
+        els.audioRateWrap.classList.toggle("hidden", isMp3);
+      });
+
+      els.btnExportAudio.addEventListener("click", handleExportAudio);
+      els.btnExportVideo.addEventListener("click", handleExportVideo);
+      els.btnCloseProgress.addEventListener("click", hideProgress);
+      els.btnCancelExport.addEventListener("click", () => {
+        state.exportTask.cancelled = true;
+        if (state.exportTask.recorder && state.exportTask.recorder.state !== "inactive") {
+          try { state.exportTask.recorder.stop(); } catch (_) {}
+        }
+        hideProgress();
+        showToast("已取消匯出", "warning");
+      });
+
+      setupWaveformInteraction();
+      drawWaveform();
+      detectVideoEngineBadge();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebP Studio — 圖片與影片轉動態 WebP 工具</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts (Inter & Noto Sans TC) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <!-- 載入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              950: '#0a0f1a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 自訂捲軸與滑桿外觀 */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    /* 棋盤格透明背景，用於預覽透明 WebP */
+    .checkerboard {
+      background-color: #1e293b;
+      background-image: 
+        linear-gradient(45deg, #0f172a 25%, transparent 25%), 
+        linear-gradient(-45deg, #0f172a 25%, transparent 25%), 
+        linear-gradient(45deg, transparent 75%, #0f172a 75%), 
+        linear-gradient(-45deg, transparent 75%, #0f172a 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+    input[type="range"] {
+      accent-color: #6366f1;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- 頂部導覽列 -->
+  <header class="border-b border-slate-800/80 bg-slate-900/70 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            WebP Studio
+            <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">純前端離線版</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">圖片、動態 GIF 與影片轉高壓縮 WebP / 動態 WebP</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 text-xs">
+        <div id="apiStatusBadge" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800/90 border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="apiStatusText">偵測存檔 API 中...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 全域訊息通知列 (取代 alert) -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+
+    <!-- 檔案上傳拖放區 -->
+    <section id="dropZone" class="relative group cursor-pointer rounded-2xl border-2 border-dashed border-slate-700 hover:border-indigo-500 bg-slate-900/50 hover:bg-slate-900/80 transition-all duration-200 p-8 sm:p-10 text-center">
+      <input type="file" id="fileInput" class="hidden" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,video/*" />
+      
+      <div class="flex flex-col items-center justify-center gap-3">
+        <div class="w-14 h-14 rounded-2xl bg-slate-800 group-hover:bg-indigo-500/20 group-hover:scale-105 transition-all flex items-center justify-center border border-slate-700 group-hover:border-indigo-500/40">
+          <i data-lucide="upload-cloud" class="w-7 h-7 text-indigo-400"></i>
+        </div>
+        <div class="space-y-1">
+          <p class="text-base sm:text-lg font-semibold text-white">
+            點擊選擇檔案，或將圖片 / 影片拖放到這裡
+          </p>
+          <p class="text-xs sm:text-sm text-slate-400">
+            支援圖片（PNG, JPG, BMP, 靜態/動態 GIF）與影片（MP4, WebM, MOV, OGG）
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center justify-center gap-2 mt-2 text-xs text-slate-400">
+          <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/70">100% 瀏覽器本地端運算</span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/70">支援動態 WebP (Animated WebP)</span>
+          <span class="px-2.5 py-1 rounded-md bg-slate-800/80 border border-slate-700/70">自訂存檔路徑與檔名</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 工作區（載入檔案後顯示） -->
+    <div id="workspace" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 左側：來源資訊與轉檔參數設定 (5 欄) -->
+      <div class="lg:col-span-5 space-y-5">
+        
+        <!-- 來源檔案資訊卡 -->
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-4">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div id="sourceTypeIcon" class="w-10 h-10 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0 text-indigo-400">
+                <i data-lucide="file-video" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 id="sourceFileName" class="text-sm font-semibold text-white truncate" title="">example.mp4</h2>
+                <p id="sourceFileMeta" class="text-xs text-slate-400 mt-0.5">載入中...</p>
+              </div>
+            </div>
+            <button id="reselectBtn" type="button" class="text-xs px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 shrink-0 transition">
+              更換檔案
+            </button>
+            <button id="openCutoutEditorBtn" type="button" class="hidden text-xs px-2.5 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-600 text-white shrink-0 transition">
+              去背/套索編輯
+            </button>
+          </div>
+        </div>
+
+        <!-- 轉檔參數設定面板 -->
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-5">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="sliders" class="w-4 h-4 text-indigo-400"></i>
+              轉檔參數設定
+            </h3>
+            <span id="outputModeBadge" class="text-xs px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 border border-purple-500/30">
+              動態 WebP
+            </span>
+          </div>
+
+          <!-- 1. 輸出品質 -->
+          <div class="space-y-2">
+            <div class="flex justify-between text-xs">
+              <label for="qualityRange" class="font-medium text-slate-300">WebP 畫質 (Quality)</label>
+              <span id="qualityValue" class="font-mono font-semibold text-indigo-400">85%</span>
+            </div>
+            <input id="qualityRange" type="range" min="10" max="100" value="85" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer" />
+            <div class="flex justify-between text-[11px] text-slate-500">
+              <span>10% (最小容量)</span>
+              <span>85% (推薦平衡)</span>
+              <span>100% (最高畫質)</span>
+            </div>
+          </div>
+
+          <!-- 2. 尺寸縮放 -->
+          <div class="space-y-2">
+            <label for="scaleSelect" class="block text-xs font-medium text-slate-300">輸出尺寸縮放 (保持原始比例)</label>
+            <select id="scaleSelect" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-sm text-white px-3 py-2.5 focus:outline-none focus:border-indigo-500">
+              <option value="original">原始尺寸 (100%)</option>
+              <option value="1080">寬度上限 1080px (Full HD)</option>
+              <option value="720">寬度上限 720px (HD)</option>
+              <option value="480" selected>寬度上限 480px (動圖推薦)</option>
+              <option value="320">寬度上限 320px (輕量貼圖)</option>
+              <option value="custom">自訂寬度...</option>
+            </select>
+            <div id="customWidthWrap" class="hidden pt-1 flex items-center gap-2">
+              <input id="customWidthInput" type="number" min="16" max="4096" value="640" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-sm text-white px-3 py-2 focus:outline-none focus:border-indigo-500" placeholder="輸入目標寬度 (px)" />
+              <span class="text-xs text-slate-400 shrink-0">px 寬</span>
+            </div>
+            <p id="targetDimensionsText" class="text-[11px] text-slate-400">預估輸出解析度：-- × --</p>
+          </div>
+
+          <!-- 3. 動態設定區塊（影片或動態 GIF 顯示） -->
+          <div id="animationSettings" class="space-y-4 pt-2 border-t border-slate-800">
+            
+            <!-- 幀率 FPS -->
+            <div id="fpsControlGroup" class="space-y-2">
+              <div class="flex justify-between text-xs">
+                <label for="fpsRange" class="font-medium text-slate-300">影格率 (FPS)</label>
+                <span id="fpsValue" class="font-mono font-semibold text-indigo-400">12 FPS</span>
+              </div>
+              <input id="fpsRange" type="range" min="1" max="30" value="12" class="w-full h-2 bg-slate-800 rounded-lg cursor-pointer" />
+              <p class="text-[11px] text-slate-400">
+                提示：10~15 FPS 可在流暢度與檔案體積間取得最佳平衡。
+              </p>
+            </div>
+
+            <!-- 影片時間區間裁剪（僅影片顯示） -->
+            <div id="trimControlGroup" class="space-y-2">
+              <label class="block text-xs font-medium text-slate-300">影片截取區間 (秒)</label>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <span class="text-[11px] text-slate-400 block mb-1">開始時間 (Start)</span>
+                  <input id="startTimeInput" type="number" step="0.1" min="0" value="0" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-sm text-white px-3 py-2 focus:outline-none focus:border-indigo-500" />
+                </div>
+                <div>
+                  <span class="text-[11px] text-slate-400 block mb-1">結束時間 (End)</span>
+                  <input id="endTimeInput" type="number" step="0.1" min="0.1" value="5" class="w-full rounded-xl bg-slate-800 border border-slate-700 text-sm text-white px-3 py-2 focus:outline-none focus:border-indigo-500" />
+                </div>
+              </div>
+              <div id="frameEstimateBox" class="p-2.5 rounded-xl bg-slate-800/70 border border-slate-700/70 text-xs flex items-center justify-between">
+                <span class="text-slate-300">預估擷取總幀數：</span>
+                <span id="estimatedFramesText" class="font-mono font-semibold text-emerald-400">60 幀</span>
+              </div>
+              <div id="memoryWarningBox" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-300 flex items-start gap-2">
+                <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5 text-amber-400"></i>
+                <span>選取時間過長（超過 180 幀），轉換時間與記憶體消耗將大幅增加，建議縮短截取秒數或調低 FPS。</span>
+              </div>
+            </div>
+
+            <!-- 循環播放 -->
+            <div class="flex items-center justify-between">
+              <label for="loopCheckbox" class="text-xs font-medium text-slate-300 cursor-pointer">無限循環播放 (Loop)</label>
+              <input id="loopCheckbox" type="checkbox" checked class="w-4 h-4 rounded bg-slate-800 border-slate-600 text-indigo-500 focus:ring-indigo-500 cursor-pointer" />
+            </div>
+          </div>
+
+          <!-- 開始轉換按鈕 -->
+          <div class="pt-2">
+            <button id="convertBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              <i data-lucide="zap" class="w-4 h-4"></i>
+              <span id="convertBtnText">開始轉換為 WebP</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側：來源預覽、進度與輸出存檔區 (7 欄) -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- 預覽面板 -->
+        <div class="rounded-2xl bg-slate-900 border border-slate-800 overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/80">
+            <div class="flex items-center gap-2">
+              <button id="tabSourceBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition">
+                原始檔案預覽
+              </button>
+              <button id="tabResultBtn" type="button" disabled class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition">
+                WebP 轉換結果
+              </button>
+            </div>
+            <span id="previewBadge" class="text-xs text-slate-400">來源預覽</span>
+          </div>
+
+          <!-- 畫布展示舞台 -->
+          <div class="checkerboard relative min-h-[280px] sm:min-h-[340px] max-h-[460px] flex items-center justify-center p-4 overflow-hidden">
+            <!-- 來源圖片預覽 -->
+            <img id="sourceImgPreview" class="hidden max-h-[420px] max-w-full rounded-lg shadow-xl object-contain" alt="來源圖片預覽" />
+            <!-- 來源影片預覽 -->
+            <video id="sourceVideoPreview" class="hidden max-h-[420px] max-w-full rounded-lg shadow-xl" controls playsinline muted></video>
+            <!-- 輸出 WebP 預覽 -->
+            <img id="resultWebpPreview" class="hidden max-h-[420px] max-w-full rounded-lg shadow-xl object-contain" alt="輸出 WebP 預覽" />
+
+            <!-- 轉換進度遮罩 -->
+            <div id="progressOverlay" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-20">
+              <div class="w-full max-w-md space-y-4">
+                <div class="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center mx-auto">
+                  <i data-lucide="loader-2" class="w-6 h-6 text-indigo-400 animate-spin"></i>
+                </div>
+                <div class="space-y-1">
+                  <h4 id="progressTitle" class="text-base font-semibold text-white">正在擷取影格並編碼 WebP...</h4>
+                  <p id="progressDetail" class="text-xs text-slate-400">準備中 (0 / 0 幀)</p>
+                </div>
+                <!-- 進度條 -->
+                <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                  <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-150" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400 font-mono">
+                  <span id="progressPercent">0%</span>
+                  <span id="progressEta">預估剩餘：計算中...</span>
+                </div>
+                <button id="cancelConvertBtn" type="button" class="mt-2 px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40 border border-slate-700 text-xs text-slate-300 transition">
+                  取消轉換
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 轉換結果與存檔控制面板（轉換完成後顯示） -->
+        <div id="exportPanel" class="hidden rounded-2xl bg-slate-900 border border-indigo-500/40 p-5 space-y-5 shadow-xl shadow-indigo-950/30">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+              轉換完成！選擇存檔路徑與檔名
+            </h3>
+            <span id="compressionBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              節省 0% 空間
+            </span>
+          </div>
+
+          <!-- 檔案大小對比數據 -->
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <span class="text-[11px] text-slate-400 block">原始大小</span>
+              <span id="statOriginalSize" class="text-sm font-bold text-slate-200 font-mono mt-0.5 block">--</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <span class="text-[11px] text-slate-400 block">WebP 大小</span>
+              <span id="statOutputSize" class="text-sm font-bold text-indigo-400 font-mono mt-0.5 block">--</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-800/70 border border-slate-700/60">
+              <span class="text-[11px] text-slate-400 block">幀數 / 規格</span>
+              <span id="statFrameInfo" class="text-sm font-bold text-emerald-400 font-mono mt-0.5 block">--</span>
+            </div>
+          </div>
+
+          <!-- 自訂檔名與存檔路徑選擇 -->
+          <div class="space-y-3">
+            <div>
+              <label for="outputFilenameInput" class="block text-xs font-medium text-slate-300 mb-1.5">
+                自訂輸出檔名（自動附加 .webp 副檔名）
+              </label>
+              <div class="flex items-center rounded-xl bg-slate-800 border border-slate-700 focus-within:border-indigo-500 overflow-hidden">
+                <input id="outputFilenameInput" type="text" class="w-full bg-transparent text-sm text-white px-3.5 py-2.5 focus:outline-none" placeholder="輸入檔案名稱" />
+                <span class="px-3.5 py-2.5 bg-slate-850 text-slate-400 text-sm font-mono border-l border-slate-700 select-none">.webp</span>
+              </div>
+            </div>
+
+            <!-- 存檔路徑提示與主儲存按鈕 -->
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+              <button id="saveFileBtn" type="button" class="flex-1 py-3 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white font-semibold text-sm shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 transition cursor-pointer">
+                <i data-lucide="folder-down" class="w-4 h-4"></i>
+                <span id="saveFileBtnText">選擇存檔路徑並儲存 WebP</span>
+              </button>
+            </div>
+
+            <!-- 存檔機制說明（自動根據是否支援 showSaveFilePicker 顯示對應說明） -->
+            <div id="saveMethodHint" class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/70 text-xs text-slate-400 flex items-start gap-2.5">
+              <i data-lucide="info" class="w-4 h-4 text-indigo-400 shrink-0 mt-0.5"></i>
+              <span id="saveMethodHintText">
+                點擊上方按鈕將開啟系統原生的「另存新檔」視窗，您可以自由選擇資料夾路徑並儲存。
+              </span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 隱藏處理用畫布 -->
+    <canvas id="workCanvas" class="hidden"></canvas>
+  </main>
+    <!-- 去背與多邊形套索編輯器面板（載入圖片後可開啟） -->
+    <section id="cutoutEditorModal" class="hidden rounded-2xl bg-slate-900 border border-indigo-500/40 p-5 space-y-4 shadow-2xl">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scissors" class="w-4 h-4 text-indigo-400"></i>
+          <h3 class="text-sm font-semibold text-white">去背與多邊形套索編輯器</h3>
+          <span id="editorHintText" class="text-xs text-slate-400 hidden sm:inline">套索：單擊直線、拖曳拉貝茲曲線，雙擊/Enter 閉合｜滾輪/雙指縮放、抓移工具/空白鍵+左鍵拖曳、左鍵長按/右鍵開選單</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="editorApplyBtn" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
+            套用去背結果
+          </button>
+          <button id="editorCloseBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs transition">
+            關閉
+          </button>
+        </div>
+      </div>
+
+      <!-- 工具列 -->
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="toolLassoBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-medium flex items-center gap-1.5">
+          <i data-lucide="pentagon" class="w-3.5 h-3.5"></i> 多邊形套索
+        </button>
+        <button id="toolWandBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+          <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> 魔術棒去背
+        </button>
+        <button id="toolMoveBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+          <i data-lucide="move" class="w-3.5 h-3.5"></i> 拖曳貼上層
+        </button>
+        <button id="toolPanBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+          <i data-lucide="hand" class="w-3.5 h-3.5"></i> 抓移畫布
+        </button>
+
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+          <span class="text-slate-400">容差</span>
+          <input id="wandToleranceRange" type="range" min="1" max="120" value="28" class="w-20" />
+          <span id="wandToleranceValue" class="font-mono text-indigo-300 w-7 text-right">28</span>
+        </div>
+
+        <span class="h-5 w-px bg-slate-800 mx-1"></span>
+
+        <button id="lassoCutBtn" type="button" disabled class="px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-600 disabled:opacity-40 text-white flex items-center gap-1.5">
+          <i data-lucide="eraser" class="w-3.5 h-3.5"></i> 挖空透明
+        </button>
+        <button id="lassoCopyBtn" type="button" disabled class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i> 複製選區
+        </button>
+        <button id="pasteLayerBtn" type="button" disabled class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 flex items-center gap-1.5">
+          <i data-lucide="clipboard-paste" class="w-3.5 h-3.5"></i> 貼上選區
+        </button>
+        <button id="commitLayerBtn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-medium">
+          確認蓋印
+        </button>
+
+        <span class="h-5 w-px bg-slate-800 mx-1"></span>
+
+        <button id="flipHBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1" title="水平鏡像">
+          <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5"></i> 水平鏡像
+        </button>
+        <button id="flipVBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1" title="垂直鏡像">
+          <i data-lucide="flip-vertical-2" class="w-3.5 h-3.5"></i> 垂直鏡像
+        </button>
+        <button id="rotateCCWBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1" title="逆時針旋轉 90°">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> -90°
+        </button>
+        <button id="rotateCWBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1" title="順時針旋轉 90°">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i> +90°
+        </button>
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700">
+          <span class="text-slate-400">旋轉</span>
+          <input id="rotateAngleRange" type="range" min="0" max="360" value="0" step="1" class="w-24" />
+          <span id="rotateAngleValue" class="font-mono text-indigo-300 w-9 text-right">0°</span>
+        </div>
+        <button id="editorUndoBtn" type="button" disabled class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 flex items-center gap-1">
+          <i data-lucide="undo-2" class="w-3.5 h-3.5"></i> 復原
+        </button>
+        <button id="editorResetBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 flex items-center gap-1">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> 重設
+        </button>
+      </div>
+
+      <!-- 編輯畫布視窗（支援獨立縮放、平移與長按/右鍵選單） -->
+      <div id="cutoutViewport" class="checkerboard relative rounded-xl overflow-hidden h-[440px] sm:h-[520px] border border-slate-800 select-none touch-none">
+        <canvas id="cutoutCanvas" class="absolute left-0 top-0 origin-top-left cursor-crosshair shadow-xl select-none touch-none"></canvas>
+        <!-- 視窗縮放資訊與重設按鈕 -->
+        <div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 bg-slate-900/85 backdrop-blur-sm border border-slate-700/80 rounded-lg px-2 py-1 text-[11px] text-slate-200">
+          <span id="zoomLevelText" class="font-mono min-w-[40px] text-center">100%</span>
+          <button id="resetViewBtn" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-indigo-300 transition">
+            重設視圖
+          </button>
+        </div>
+      </div>
+
+      <!-- 畫布右鍵 / 長按快捷選單 -->
+      <div id="cutoutContextMenu" class="hidden fixed z-50 w-44 rounded-xl bg-slate-900/95 backdrop-blur-md border border-slate-700 shadow-2xl py-1.5 text-xs text-slate-200">
+        <button id="ctxCutBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 disabled:opacity-40 disabled:hover:bg-transparent flex items-center gap-2 transition">
+          <i data-lucide="scissors" class="w-3.5 h-3.5 text-rose-400"></i> 剪下
+        </button>
+        <button id="ctxPasteBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 disabled:opacity-40 disabled:hover:bg-transparent flex items-center gap-2 transition">
+          <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-sky-400"></i> 貼上
+        </button>
+        <div class="my-1 border-t border-slate-800"></div>
+        <button id="ctxRotCCWBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 flex items-center gap-2 transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-indigo-400"></i> 旋轉 -90°
+        </button>
+        <button id="ctxRotCWBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 flex items-center gap-2 transition">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-indigo-400"></i> 旋轉 +90°
+        </button>
+        <div class="my-1 border-t border-slate-800"></div>
+        <button id="ctxFlipHBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 flex items-center gap-2 transition">
+          <i data-lucide="flip-horizontal-2" class="w-3.5 h-3.5 text-emerald-400"></i> 水平鏡射
+        </button>
+        <button id="ctxFlipVBtn" type="button" class="w-full px-3 py-2 text-left hover:bg-indigo-600/30 flex items-center gap-2 transition">
+          <i data-lucide="flip-vertical-2" class="w-3.5 h-3.5 text-emerald-400"></i> 垂直鏡射
+        </button>
+      </div>
+    </section>
+
+  <!-- 頁尾 -->
+  <footer class="border-t border-slate-800/80 py-5 px-4 text-center text-xs text-slate-500">
+    <p>WebP Studio — 內建純 JS RIFF/VP8X/ANIM/ANMF 動態 WebP 容器編碼器 • 所有檔案均於本機端處理，絕不上傳伺服器</p>
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. 純 JavaScript WebP 容器組裝器 (RIFF / VP8X / ANIM / ANMF Muxer)
+     *    將多個單幀 WebP (由 canvas.toBlob('image/webp') 產生) 封裝為標準動態 WebP
+     * ============================================================================
+     */
+    class WebPAnimationMuxer {
+      /**
+       * 解析單幀 WebP 二進位資料，提取 VP8 / VP8L / ALPH 區塊以及是否含有 Alpha 通道
+       * @param {Uint8Array} bytes - 單幀 WebP 檔案位元組
+       */
+      static parseSingleWebP(bytes) {
+        // 驗證 RIFF ... WEBP 檔頭
+        if (bytes.length < 12 ||
+            String.fromCharCode(...bytes.slice(0, 4)) !== 'RIFF' ||
+            String.fromCharCode(...bytes.slice(8, 12)) !== 'WEBP') {
+          throw new Error('無效的 WebP 影格資料格式');
+        }
+
+        let offset = 12;
+        const chunks = [];
+        let hasAlpha = false;
+
+        while (offset + 8 <= bytes.length) {
+          const fourCC = String.fromCharCode(...bytes.slice(offset, offset + 4));
+          const chunkSize =
+            bytes[offset + 4] |
+            (bytes[offset + 5] << 8) |
+            (bytes[offset + 6] << 16) |
+            (bytes[offset + 7] << 24);
+          const paddedSize = chunkSize + (chunkSize % 2);
+          const chunkTotalLen = 8 + paddedSize;
+
+          if (offset + chunkTotalLen > bytes.length) {
+            break;
+          }
+
+          const fullChunk = bytes.slice(offset, offset + chunkTotalLen);
+
+          if (fourCC === 'ALPH') {
+            hasAlpha = true;
+            chunks.push(fullChunk);
+          } else if (fourCC === 'VP8 ') {
+            chunks.push(fullChunk);
+          } else if (fourCC === 'VP8L') {
+            // VP8L bit 4 (在 signature byte 0x2f 後的第 5 bytes 的 bit 4) 代表是否包含 alpha
+            if (chunkSize >= 5 && (bytes[offset + 12] & 0x10) !== 0) {
+              hasAlpha = true;
+            }
+            chunks.push(fullChunk);
+          } else if (fourCC === 'VP8X') {
+            if (chunkSize >= 1 && (bytes[offset + 8] & 0x10) !== 0) {
+              hasAlpha = true;
+            }
+          }
+
+          offset += chunkTotalLen;
+        }
+
+        if (chunks.length === 0) {
+          throw new Error('WebP 影格中找不到有效的 VP8/VP8L 影像資料');
+        }
+
+        // 合併該幀所需的 sub-chunks (例如 ALPH + VP8 或 VP8L)
+        const totalSubLen = chunks.reduce((acc, c) => acc + c.length, 0);
+        const payload = new Uint8Array(totalSubLen);
+        let pos = 0;
+        for (const c of chunks) {
+          payload.set(c, pos);
+          pos += c.length;
+        }
+
+        return { payload, hasAlpha };
+      }
+
+      /**
+       * 將多幀 WebP 組裝為完整的 Animated WebP Blob
+       * @param {Array<{bytes: Uint8Array, durationMs: number}>} frames
+       * @param {number} width - 畫布寬度 (1 ~ 16777216)
+       * @param {number} height - 畫布高度 (1 ~ 16777216)
+       * @param {number} loopCount - 0 代表無限循環，1 代表播放 1 次
+       * @returns {Blob}
+       */
+      static mux(frames, width, height, loopCount = 0) {
+        if (!frames || frames.length === 0) {
+          throw new Error('沒有可供封裝的影格');
+        }
+
+        // 若只有 1 幀，直接回傳原始單幀 WebP，無需包成動畫容器
+        if (frames.length === 1) {
+          return new Blob([frames[0].bytes], { type: 'image/webp' });
+        }
+
+        let anyAlpha = false;
+        const parsedFrames = frames.map(f => {
+          const parsed = this.parseSingleWebP(f.bytes);
+          if (parsed.hasAlpha) anyAlpha = true;
+          return {
+            payload: parsed.payload,
+            durationMs: Math.max(10, Math.round(f.durationMs || 83))
+          };
+        });
+
+        // 1. 建立 VP8X Chunk (10 bytes payload -> 18 bytes total)
+        // Flags: Animation bit (0x02) | Alpha bit (0x10 if anyAlpha)
+        const vp8xChunk = new Uint8Array(18);
+        vp8xChunk.set([0x56, 0x50, 0x38, 0x58]); // 'VP8X'
+        this.writeUint32LE(vp8xChunk, 4, 10);
+        vp8xChunk[8] = 0x02 | (anyAlpha ? 0x10 : 0x00);
+        // Canvas Width - 1 (24-bit LE)
+        this.writeUint24LE(vp8xChunk, 12, width - 1);
+        // Canvas Height - 1 (24-bit LE)
+        this.writeUint24LE(vp8xChunk, 15, height - 1);
+
+        // 2. 建立 ANIM Chunk (6 bytes payload -> 14 bytes total)
+        const animChunk = new Uint8Array(14);
+        animChunk.set([0x41, 0x4E, 0x49, 0x4D]); // 'ANIM'
+        this.writeUint32LE(animChunk, 4, 6);
+        // Background color BGRA (透明黑 0x00000000)
+        this.writeUint32LE(animChunk, 8, 0x00000000);
+        // Loop count (16-bit LE)
+        animChunk[12] = loopCount & 0xff;
+        animChunk[13] = (loopCount >> 8) & 0xff;
+
+        // 3. 建立各幀 ANMF Chunks
+        const anmfChunks = parsedFrames.map(pf => {
+          const anmfPayloadSize = 16 + pf.payload.length;
+          const paddedAnmfPayloadSize = anmfPayloadSize + (anmfPayloadSize % 2);
+          const chunk = new Uint8Array(8 + paddedAnmfPayloadSize);
+
+          chunk.set([0x41, 0x4E, 0x4D, 0x46]); // 'ANMF'
+          this.writeUint32LE(chunk, 4, anmfPayloadSize);
+          // Frame X / 2 (24-bit) = 0
+          this.writeUint24LE(chunk, 8, 0);
+          // Frame Y / 2 (24-bit) = 0
+          this.writeUint24LE(chunk, 11, 0);
+          // Frame Width - 1 (24-bit)
+          this.writeUint24LE(chunk, 14, width - 1);
+          // Frame Height - 1 (24-bit)
+          this.writeUint24LE(chunk, 17, height - 1);
+          // Frame Duration in ms (24-bit)
+          this.writeUint24LE(chunk, 20, pf.durationMs);
+          // Flags: Disposal method = 1 (Dispose to background, bit 0 = 1), Blending = 1 (Do not blend, bit 1 = 1) => 0x03
+          chunk[23] = 0x03;
+
+          chunk.set(pf.payload, 24);
+          return chunk;
+        });
+
+        // 4. 計算總 RIFF 檔案大小並合併
+        const bodySize =
+          4 + // 'WEBP'
+          vp8xChunk.length +
+          animChunk.length +
+          anmfChunks.reduce((sum, c) => sum + c.length, 0);
+
+        const outBuffer = new Uint8Array(8 + bodySize);
+        outBuffer.set([0x52, 0x49, 0x46, 0x46]); // 'RIFF'
+        this.writeUint32LE(outBuffer, 4, bodySize);
+        outBuffer.set([0x57, 0x45, 0x42, 0x50], 8); // 'WEBP'
+
+        let cursor = 12;
+        outBuffer.set(vp8xChunk, cursor);
+        cursor += vp8xChunk.length;
+        outBuffer.set(animChunk, cursor);
+        cursor += animChunk.length;
+
+        for (const ac of anmfChunks) {
+          outBuffer.set(ac, cursor);
+          cursor += ac.length;
+        }
+
+        return new Blob([outBuffer], { type: 'image/webp' });
+      }
+
+      static writeUint32LE(buf, offset, val) {
+        buf[offset] = val & 0xff;
+        buf[offset + 1] = (val >>> 8) & 0xff;
+        buf[offset + 2] = (val >>> 16) & 0xff;
+        buf[offset + 3] = (val >>> 24) & 0xff;
+      }
+
+      static writeUint24LE(buf, offset, val) {
+        buf[offset] = val & 0xff;
+        buf[offset + 1] = (val >>> 8) & 0xff;
+        buf[offset + 2] = (val >>> 16) & 0xff;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. 純 JavaScript GIF87a/89a 簡易解碼器 (支援動態 GIF 逐幀提取與合成)
+     *    若瀏覽器支援 ImageDecoder API 則優先使用硬體加速解碼，否則自動啟用內建 GIF 解析器
+     * ============================================================================
+     */
+    class GifFrameExtractor {
+      static async extract(arrayBuffer, targetWidth, targetHeight) {
+        // 優先嘗試現代瀏覽器內建的 WebCodecs ImageDecoder (支援動態 GIF / Animated WebP)
+        if ('ImageDecoder' in window) {
+          try {
+            const decoder = new ImageDecoder({ data: arrayBuffer, type: 'image/gif' });
+            await decoder.tracks.ready;
+            const track = decoder.tracks.selectedTrack;
+            const frameCount = track.frameCount;
+
+            if (frameCount > 1) {
+              const frames = [];
+              const canvas = document.createElement('canvas');
+              canvas.width = targetWidth;
+              canvas.height = targetHeight;
+              const ctx = canvas.getContext('2d');
+
+              for (let i = 0; i < frameCount; i++) {
+                const result = await decoder.decode({ frameIndex: i });
+                const videoFrame = result.image;
+                ctx.clearRect(0, 0, targetWidth, targetHeight);
+                ctx.drawImage(videoFrame, 0, 0, targetWidth, targetHeight);
+                const durationMs = Math.max(20, Math.round((videoFrame.duration || 100000) / 1000));
+                videoFrame.close();
+
+                const imageData = ctx.getImageData(0, 0, targetWidth, targetHeight);
+                frames.push({ imageData, durationMs });
+              }
+              decoder.close();
+              return frames;
+            }
+            decoder.close();
+          } catch (e) {
+            console.warn('ImageDecoder 解析 GIF 失敗，切換至純 JS 解析器:', e);
+          }
+        }
+
+        // 純 JS GIF89a LZW 解析器備援 (確保所有瀏覽器皆可解析動態 GIF)
+        return this.parseGifBinary(new Uint8Array(arrayBuffer), targetWidth, targetHeight);
+      }
+
+      static parseGifBinary(bytes, targetWidth, targetHeight) {
+        let pos = 0;
+        const readByte = () => bytes[pos++];
+        const readUint16 = () => {
+          const v = bytes[pos] | (bytes[pos + 1] << 8);
+          pos += 2;
+          return v;
+        };
+
+        const header = String.fromCharCode(...bytes.slice(0, 6));
+        if (header !== 'GIF87a' && header !== 'GIF89a') {
+          throw new Error('不支援的 GIF 標頭格式');
+        }
+        pos = 6;
+
+        const gifWidth = readUint16();
+        const gifHeight = readUint16();
+        const packed = readByte();
+        const hasGCT = (packed & 0x80) !== 0;
+        const gctSize = 1 << ((packed & 0x07) + 1);
+        readByte(); // bgColorIndex
+        readByte(); // pixelAspectRatio
+
+        let gct = null;
+        if (hasGCT) {
+          gct = bytes.slice(pos, pos + gctSize * 3);
+          pos += gctSize * 3;
+        }
+
+        // 建立合成畫布 (維持 GIF 邏輯螢幕尺寸，最後再縮放至目標尺寸)
+        const compCanvas = document.createElement('canvas');
+        compCanvas.width = gifWidth;
+        compCanvas.height = gifHeight;
+        const compCtx = compCanvas.getContext('2d');
+
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = targetWidth;
+        outCanvas.height = targetHeight;
+        const outCtx = outCanvas.getContext('2d');
+
+        let delayTime = 100;
+        let disposalMethod = 0;
+        let transparentIndex = -1;
+        const frames = [];
+
+        while (pos < bytes.length) {
+          const blockId = readByte();
+          if (blockId === 0x3B) break; // Trailer
+
+          if (blockId === 0x21) {
+            // Extension
+            const extLabel = readByte();
+            if (extLabel === 0xF9) {
+              // Graphic Control Extension
+              readByte(); // block size (4)
+              const gcePacked = readByte();
+              disposalMethod = (gcePacked >> 2) & 0x07;
+              const hasTrans = (gcePacked & 0x01) !== 0;
+              delayTime = readUint16() * 10;
+              if (delayTime < 20) delayTime = 100;
+              const transIdx = readByte();
+              transparentIndex = hasTrans ? transIdx : -1;
+              readByte(); // block terminator
+            } else {
+              // 跳過其他 Extension sub-blocks
+              let subSize = readByte();
+              while (subSize > 0 && pos < bytes.length) {
+                pos += subSize;
+                subSize = readByte();
+              }
+            }
+          } else if (blockId === 0x2C) {
+            // Image Descriptor
+            const left = readUint16();
+            const top = readUint16();
+            const width = readUint16();
+            const height = readUint16();
+            const imgPacked = readByte();
+            const hasLCT = (imgPacked & 0x80) !== 0;
+            const interlaced = (imgPacked & 0x40) !== 0;
+            const lctSize = 1 << ((imgPacked & 0x07) + 1);
+
+            let activeCT = gct;
+            if (hasLCT) {
+              activeCT = bytes.slice(pos, pos + lctSize * 3);
+              pos += lctSize * 3;
+            }
+
+            const lzwMinCodeSize = readByte();
+            const compressedBlocks = [];
+            let subSize = readByte();
+            while (subSize > 0 && pos < bytes.length) {
+              compressedBlocks.push(bytes.slice(pos, pos + subSize));
+              pos += subSize;
+              subSize = readByte();
+            }
+
+            const totalCompLen = compressedBlocks.reduce((s, b) => s + b.length, 0);
+            const compData = new Uint8Array(totalCompLen);
+            let cOffset = 0;
+            for (const b of compressedBlocks) {
+              compData.set(b, cOffset);
+              cOffset += b.length;
+            }
+
+            const indices = this.decodeLZW(lzwMinCodeSize, compData, width * height);
+
+            // 儲存處置前的畫面狀態 (若 disposal === 3 需還原)
+            const prevState = disposalMethod === 3 ? compCtx.getImageData(0, 0, gifWidth, gifHeight) : null;
+
+            const patchCanvas = document.createElement('canvas');
+            patchCanvas.width = width;
+            patchCanvas.height = height;
+            const patchCtx = patchCanvas.getContext('2d');
+            const patchImg = patchCtx.createImageData(width, height);
+
+            // 處理交錯掃描 (Interlace)
+            const rowMap = new Int32Array(height);
+            if (interlaced) {
+              let r = 0;
+              for (let y = 0; y < height; y += 8) rowMap[r++] = y;
+              for (let y = 4; y < height; y += 8) rowMap[r++] = y;
+              for (let y = 2; y < height; y += 4) rowMap[r++] = y;
+              for (let y = 1; y < height; y += 2) rowMap[r++] = y;
+            } else {
+              for (let y = 0; y < height; y++) rowMap[y] = y;
+            }
+
+            for (let y = 0; y < height; y++) {
+              const destY = rowMap[y];
+              for (let x = 0; x < width; x++) {
+                const idx = indices[y * width + x];
+                if (idx === transparentIndex) continue;
+                const pIdx = (destY * width + x) * 4;
+                patchImg.data[pIdx] = activeCT[idx * 3];
+                patchImg.data[pIdx + 1] = activeCT[idx * 3 + 1];
+                patchImg.data[pIdx + 2] = activeCT[idx * 3 + 2];
+                patchImg.data[pIdx + 3] = 255;
+              }
+            }
+
+            patchCtx.putImageData(patchImg, 0, 0);
+            compCtx.drawImage(patchCanvas, left, top);
+
+            // 擷取縮放後的完整畫面
+            outCtx.clearRect(0, 0, targetWidth, targetHeight);
+            outCtx.drawImage(compCanvas, 0, 0, targetWidth, targetHeight);
+            frames.push({
+              imageData: outCtx.getImageData(0, 0, targetWidth, targetHeight),
+              durationMs: delayTime
+            });
+
+            // 處理 Disposal Method
+            if (disposalMethod === 2) {
+              compCtx.clearRect(left, top, width, height);
+            } else if (disposalMethod === 3 && prevState) {
+              compCtx.putImageData(prevState, 0, 0);
+            }
+
+            // 重置 GCE 狀態
+            disposalMethod = 0;
+            transparentIndex = -1;
+            delayTime = 100;
+          }
+        }
+
+        return frames;
+      }
+
+      static decodeLZW(minCodeSize, data, pixelCount) {
+        const clearCode = 1 << minCodeSize;
+        const endCode = clearCode + 1;
+        let codeSize = minCodeSize + 1;
+        let nextCode = endCode + 1;
+
+        const prefix = new Int32Array(4096);
+        const suffix = new Uint8Array(4096);
+        const stack = new Uint8Array(4096);
+
+        for (let i = 0; i < clearCode; i++) {
+          suffix[i] = i;
+        }
+
+        const output = new Uint8Array(pixelCount);
+        let outPos = 0;
+        let bitPos = 0;
+        let prevCode = -1;
+        let firstChar = 0;
+
+        const readCode = () => {
+          let code = 0;
+          for (let i = 0; i < codeSize; i++) {
+            const byteIdx = bitPos >> 3;
+            if (byteIdx >= data.length) return endCode;
+            const bit = (data[byteIdx] >> (bitPos & 7)) & 1;
+            code |= bit << i;
+            bitPos++;
+          }
+          return code;
+        };
+
+        while (outPos < pixelCount) {
+          const code = readCode();
+          if (code === endCode) break;
+
+          if (code === clearCode) {
+            codeSize = minCodeSize + 1;
+            nextCode = endCode + 1;
+            prevCode = -1;
+            continue;
+          }
+
+          let inCode = code;
+          let stackPtr = 0;
+
+          if (code >= nextCode) {
+            if (prevCode === -1) break;
+            stack[stackPtr++] = firstChar;
+            inCode = prevCode;
+          }
+
+          while (inCode >= clearCode && stackPtr < 4095) {
+            stack[stackPtr++] = suffix[inCode];
+            inCode = prefix[inCode];
+          }
+
+          firstChar = suffix[inCode];
+          stack[stackPtr++] = firstChar;
+
+          while (stackPtr > 0 && outPos < pixelCount) {
+            output[outPos++] = stack[--stackPtr];
+          }
+
+          if (prevCode !== -1 && nextCode < 4096) {
+            prefix[nextCode] = prevCode;
+            suffix[nextCode] = firstChar;
+            nextCode++;
+            if (nextCode === (1 << codeSize) && codeSize < 12) {
+              codeSize++;
+            }
+          }
+          prevCode = code;
+        }
+
+        return output;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 3. 主應用程式狀態與 UI 互動邏輯
+     * ============================================================================
+     */
+    const state = {
+      file: null,
+      fileType: null, // 'image' | 'gif' | 'video'
+      isAnimatedGif: false,
+      origWidth: 0,
+      origHeight: 0,
+      duration: 0,
+      sourceUrl: null,
+      resultBlob: null,
+      resultUrl: null,
+      isConverting: false,
+      cancelRequested: false,
+      supportsSavePicker: typeof window.showSaveFilePicker === 'function'
+    };
+    const cutoutState = {
+      editorCanvas: null,
+      editorCtx: null,
+      undoStack: [],
+      clipboardCanvas: null,
+      clipboardCenter: null,
+      floatingLayer: null, // { canvas, cx, cy, angle, flipH, flipV, dragging, dragStartX, dragStartY, origCx, origCy }
+      wholeRotateBase: null,
+      tool: 'lasso', // 'lasso' | 'wand' | 'move'
+      lassoPoints: [], // [{ x, y, inX, inY, outX, outY }]
+      lassoClosed: false,
+      pointerPos: null,
+      hasEdited: false,
+      isApplyingPreview: false,
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+      contextCanvasPos: null
+    };
+
+    // DOM 元素參照
+    const els = {
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      workspace: document.getElementById('workspace'),
+      reselectBtn: document.getElementById('reselectBtn'),
+      sourceTypeIcon: document.getElementById('sourceTypeIcon'),
+      sourceFileName: document.getElementById('sourceFileName'),
+      sourceFileMeta: document.getElementById('sourceFileMeta'),
+      outputModeBadge: document.getElementById('outputModeBadge'),
+
+      qualityRange: document.getElementById('qualityRange'),
+      qualityValue: document.getElementById('qualityValue'),
+      scaleSelect: document.getElementById('scaleSelect'),
+      customWidthWrap: document.getElementById('customWidthWrap'),
+      customWidthInput: document.getElementById('customWidthInput'),
+      targetDimensionsText: document.getElementById('targetDimensionsText'),
+
+      animationSettings: document.getElementById('animationSettings'),
+      fpsControlGroup: document.getElementById('fpsControlGroup'),
+      fpsRange: document.getElementById('fpsRange'),
+      fpsValue: document.getElementById('fpsValue'),
+      trimControlGroup: document.getElementById('trimControlGroup'),
+      startTimeInput: document.getElementById('startTimeInput'),
+      endTimeInput: document.getElementById('endTimeInput'),
+      estimatedFramesText: document.getElementById('estimatedFramesText'),
+      memoryWarningBox: document.getElementById('memoryWarningBox'),
+      loopCheckbox: document.getElementById('loopCheckbox'),
+
+      convertBtn: document.getElementById('convertBtn'),
+      convertBtnText: document.getElementById('convertBtnText'),
+      cancelConvertBtn: document.getElementById('cancelConvertBtn'),
+
+      tabSourceBtn: document.getElementById('tabSourceBtn'),
+      tabResultBtn: document.getElementById('tabResultBtn'),
+      previewBadge: document.getElementById('previewBadge'),
+      sourceImgPreview: document.getElementById('sourceImgPreview'),
+      sourceVideoPreview: document.getElementById('sourceVideoPreview'),
+      resultWebpPreview: document.getElementById('resultWebpPreview'),
+
+      progressOverlay: document.getElementById('progressOverlay'),
+      progressTitle: document.getElementById('progressTitle'),
+      progressDetail: document.getElementById('progressDetail'),
+      progressBar: document.getElementById('progressBar'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressEta: document.getElementById('progressEta'),
+
+      exportPanel: document.getElementById('exportPanel'),
+      compressionBadge: document.getElementById('compressionBadge'),
+      statOriginalSize: document.getElementById('statOriginalSize'),
+      statOutputSize: document.getElementById('statOutputSize'),
+      statFrameInfo: document.getElementById('statFrameInfo'),
+      outputFilenameInput: document.getElementById('outputFilenameInput'),
+      saveFileBtn: document.getElementById('saveFileBtn'),
+      saveFileBtnText: document.getElementById('saveFileBtnText'),
+      saveMethodHintText: document.getElementById('saveMethodHintText'),
+      apiStatusText: document.getElementById('apiStatusText'),
+
+      workCanvas: document.getElementById('workCanvas'),
+      toastContainer: document.getElementById('toastContainer')
+    };
+
+    // 初始化 Lucide 圖示與存檔 API 狀態偵測
+    function initApp() {
+      lucide.createIcons();
+
+      if (state.supportsSavePicker) {
+        els.apiStatusText.textContent = '已啟用系統原生「另存新檔」路徑選擇器';
+        els.saveFileBtnText.textContent = '選擇存檔路徑並儲存 WebP';
+        els.saveMethodHintText.textContent =
+          '點擊按鈕將彈出系統「另存新檔」視窗，您可自由切換磁碟機、資料夾路徑並儲存。';
+      } else {
+        els.apiStatusText.textContent = '標準瀏覽器下載模式 (受限於 iframe 或瀏覽器類型)';
+        els.saveFileBtnText.textContent = '下載儲存 WebP 檔案';
+        els.saveMethodHintText.textContent =
+          '目前環境（如預覽沙盒或 Safari/Firefox）不支援直接開啟資料夾選擇器，將使用瀏覽器標準下載並套用您輸入的檔名。您也可在瀏覽器設定中開啟「下載前詢問每個檔案的儲存位置」。';
+      }
+
+      bindEvents();
+    }
+
+    // 顯示非阻塞式通知訊息
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-slate-800 border-slate-700 text-slate-100',
+        success: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+        warning: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/50 text-rose-200'
+      };
+      const icons = {
+        info: 'info',
+        success: 'check-circle-2',
+        warning: 'alert-triangle',
+        error: 'x-circle'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-start gap-2.5 p-3.5 rounded-xl border shadow-xl backdrop-blur-md text-xs transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0 mt-0.5"></i>
+        <span class="leading-relaxed">${message}</span>
+      `;
+      els.toastContainer.appendChild(toast);
+      lucide.createIcons({ root: toast });
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4500);
+    }
+
+    // 格式化檔案大小
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    // 綁定所有 UI 事件
+    function bindEvents() {
+      // 拖放與點擊上傳
+      els.dropZone.addEventListener('click', () => els.fileInput.click());
+      els.reselectBtn.addEventListener('click', () => els.fileInput.click());
+
+      els.dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        els.dropZone.classList.add('border-indigo-500', 'bg-slate-900/90');
+      });
+      els.dropZone.addEventListener('dragleave', () => {
+        els.dropZone.classList.remove('border-indigo-500', 'bg-slate-900/90');
+      });
+      els.dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        els.dropZone.classList.remove('border-indigo-500', 'bg-slate-900/90');
+        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          handleFileSelect(e.dataTransfer.files[0]);
+        }
+      });
+
+      els.fileInput.addEventListener('change', (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          handleFileSelect(e.target.files[0]);
+        }
+      });
+
+      // 品質滑桿
+      els.qualityRange.addEventListener('input', () => {
+        els.qualityValue.textContent = `${els.qualityRange.value}%`;
+      });
+
+      // 縮放尺寸選項
+      els.scaleSelect.addEventListener('change', () => {
+        if (els.scaleSelect.value === 'custom') {
+          els.customWidthWrap.classList.remove('hidden');
+        } else {
+          els.customWidthWrap.classList.add('hidden');
+        }
+        updateTargetDimensions();
+      });
+      els.customWidthInput.addEventListener('input', updateTargetDimensions);
+
+      // FPS 與時間區間
+      els.fpsRange.addEventListener('input', () => {
+        els.fpsValue.textContent = `${els.fpsRange.value} FPS`;
+        updateFrameEstimate();
+      });
+      els.startTimeInput.addEventListener('input', updateFrameEstimate);
+      els.endTimeInput.addEventListener('input', updateFrameEstimate);
+
+      // 預覽分頁切換
+      els.tabSourceBtn.addEventListener('click', () => switchPreviewTab('source'));
+      els.tabResultBtn.addEventListener('click', () => switchPreviewTab('result'));
+
+      // 轉換與取消
+      els.convertBtn.addEventListener('click', startConversion);
+      els.cancelConvertBtn.addEventListener('click', () => {
+        state.cancelRequested = true;
+        showToast('正在中止轉換作業...', 'warning');
+      });
+
+      // 儲存檔案按鈕
+      els.saveFileBtn.addEventListener('click', saveOutputWebP);
+    }
+
+    // 處理載入的檔案
+    async function handleFileSelect(file) {
+      if (state.isConverting) {
+        showToast('請等待目前轉檔完成或先取消轉換。', 'warning');
+        return;
+      }
+
+      // 清理舊的 ObjectURL
+      if (state.sourceUrl) URL.revokeObjectURL(state.sourceUrl);
+      if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+
+      state.file = file;
+      state.resultBlob = null;
+      state.resultUrl = null;
+      state.isAnimatedGif = false;
+      state.sourceUrl = URL.createObjectURL(file);
+
+      // 重置結果介面
+      els.exportPanel.classList.add('hidden');
+      els.tabResultBtn.disabled = true;
+      switchPreviewTab('source');
+
+      // 預設輸出檔名（移除原副檔名）
+      const baseName = file.name.replace(/\.[^/.]+$/, '') || 'converted';
+      els.outputFilenameInput.value = baseName;
+      els.sourceFileName.textContent = file.name;
+      els.sourceFileName.title = file.name;
+
+      const mime = file.type.toLowerCase();
+      const isVideo = mime.startsWith('video/') || /\.(mp4|webm|mov|avi|mkv|ogg|m4v)$/i.test(file.name);
+      const isGif = mime === 'image/gif' || /\.gif$/i.test(file.name);
+
+      try {
+        if (isVideo) {
+          state.fileType = 'video';
+          await setupVideoSource(file);
+        } else if (isGif) {
+          state.fileType = 'gif';
+          await setupGifSource(file);
+        } else if (mime.startsWith('image/') || /\.(png|jpe?g|bmp|webp|svg)$/i.test(file.name)) {
+          state.fileType = 'image';
+          await setupImageSource(file);
+        } else {
+          showToast('不支援的檔案格式，請選擇圖片或影片檔。', 'error');
+          return;
+        }
+
+        els.dropZone.classList.add('py-5');
+        els.workspace.classList.remove('hidden');
+        updateTargetDimensions();
+        updateFrameEstimate();
+      } catch (err) {
+        console.error(err);
+        showToast(`讀取檔案失敗：${err.message || '瀏覽器無法解碼此檔案'}`, 'error');
+      }
+    }
+
+    // 設定一般靜態圖片來源
+    function setupImageSource(file) {
+      return new Promise((resolve, reject) => {
+        const img = els.sourceImgPreview;
+        els.sourceVideoPreview.classList.add('hidden');
+        els.sourceVideoPreview.pause();
+        img.classList.remove('hidden');
+
+        img.onload = () => {
+          state.origWidth = img.naturalWidth || 800;
+          state.origHeight = img.naturalHeight || 600;
+
+          els.sourceTypeIcon.innerHTML = '<i data-lucide="image" class="w-5 h-5"></i>';
+          lucide.createIcons({ root: els.sourceTypeIcon });
+
+          els.sourceFileMeta.textContent = `靜態圖片 • ${state.origWidth} × ${state.origHeight} • ${formatBytes(file.size)}`;
+          els.outputModeBadge.textContent = '靜態 WebP';
+          els.animationSettings.classList.add('hidden');
+          els.scaleSelect.value = 'original';
+          resolve();
+          if (!cutoutState.isApplyingPreview) {
+            cutoutState.editorCanvas = null;
+            cutoutState.editorCtx = null;
+            cutoutState.undoStack = [];
+            cutoutState.floatingLayer = null;
+            cutoutState.wholeRotateBase = null;
+            cutoutState.lassoPoints = [];
+            cutoutState.lassoClosed = false;
+            cutoutState.hasEdited = false;
+            document.getElementById('openCutoutEditorBtn')?.classList.remove('hidden');
+          } else {
+            cutoutState.isApplyingPreview = false;
+            updateTargetDimensions();
+          }
+        };
+        img.onerror = () => reject(new Error('圖片載入損毀或格式不支援'));
+        img.src = state.sourceUrl;
+      });
+    }
+
+    // 設定 GIF 來源（偵測是否為多幀動態 GIF）
+    async function setupGifSource(file) {
+      await setupImageSource(file);
+      const buf = await file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+
+      // 快速計算 GIF 內含的 Image Descriptor (0x2C) 數量以判斷是否為動態 GIF
+      let imageBlockCount = 0;
+      for (let i = 13; i < bytes.length - 1; i++) {
+        if (bytes[i] === 0x21 && bytes[i + 1] === 0xF9) {
+          imageBlockCount++;
+          if (imageBlockCount > 1) break;
+        }
+      }
+
+      if (imageBlockCount > 1) {
+        state.isAnimatedGif = true;
+        els.sourceTypeIcon.innerHTML = '<i data-lucide="film" class="w-5 h-5"></i>';
+        lucide.createIcons({ root: els.sourceTypeIcon });
+
+        els.sourceFileMeta.textContent = `動態 GIF • ${state.origWidth} × ${state.origHeight} • ${formatBytes(file.size)}`;
+        els.outputModeBadge.textContent = '動態 WebP (保留原始影格)';
+        els.animationSettings.classList.remove('hidden');
+        els.fpsControlGroup.classList.add('hidden'); // GIF 保留原有每幀延遲時間
+        els.trimControlGroup.classList.add('hidden');
+        els.scaleSelect.value = 'original';
+      }
+    }
+
+    // 設定影片來源
+    function setupVideoSource(file) {
+      return new Promise((resolve, reject) => {
+        const video = els.sourceVideoPreview;
+        els.sourceImgPreview.classList.add('hidden');
+        video.classList.remove('hidden');
+
+        video.onloadedmetadata = () => {
+          state.origWidth = video.videoWidth;
+          state.origHeight = video.videoHeight;
+          state.duration = video.duration || 5;
+
+          els.sourceTypeIcon.innerHTML = '<i data-lucide="file-video" class="w-5 h-5"></i>';
+          lucide.createIcons({ root: els.sourceTypeIcon });
+
+          els.sourceFileMeta.textContent = `影片檔 • ${state.origWidth} × ${state.origHeight} • ${state.duration.toFixed(1)} 秒 • ${formatBytes(file.size)}`;
+          els.outputModeBadge.textContent = '動態 WebP (Animated)';
+
+          els.animationSettings.classList.remove('hidden');
+          els.fpsControlGroup.classList.remove('hidden');
+          els.trimControlGroup.classList.remove('hidden');
+
+          // 預設截取前 6 秒（或整部影片長度）
+          els.startTimeInput.value = 0;
+          els.startTimeInput.max = Math.max(0, state.duration - 0.1).toFixed(1);
+          const defaultEnd = Math.min(state.duration, 6);
+          els.endTimeInput.value = defaultEnd.toFixed(1);
+          els.endTimeInput.max = state.duration.toFixed(1);
+
+          // 影片預設推薦 480p 避免過大
+          if (state.origWidth > 480) {
+            els.scaleSelect.value = '480';
+          } else {
+            els.scaleSelect.value = 'original';
+          }
+
+          resolve();
+        };
+        video.onerror = () => reject(new Error('瀏覽器無法解碼此影片格式（請嘗試 MP4 H.264 或 WebM）'));
+        video.src = state.sourceUrl;
+      });
+    }
+
+    // 計算並更新目標尺寸
+    function getTargetDimensions() {
+      const scaleVal = els.scaleSelect.value;
+      let targetW = state.origWidth;
+      let targetH = state.origHeight;
+
+      if (scaleVal === 'custom') {
+        const customW = parseInt(els.customWidthInput.value, 10);
+        if (customW && customW > 0) {
+          targetW = customW;
+          targetH = Math.round((state.origHeight / state.origWidth) * targetW);
+        }
+      } else if (scaleVal !== 'original') {
+        const maxW = parseInt(scaleVal, 10);
+        if (state.origWidth > maxW) {
+          targetW = maxW;
+          targetH = Math.round((state.origHeight / state.origWidth) * targetW);
+        }
+      }
+
+      // 確保寬高至少為 2 且為偶數（對 WebP 4:2:0 色度採樣最友善）
+      targetW = Math.max(2, targetW % 2 === 0 ? targetW : targetW - 1);
+      targetH = Math.max(2, targetH % 2 === 0 ? targetH : targetH - 1);
+
+      return { width: targetW, height: targetH };
+    }
+
+    function updateTargetDimensions() {
+      if (!state.origWidth) return;
+      const { width, height } = getTargetDimensions();
+      els.targetDimensionsText.textContent = `預估輸出解析度：${width} × ${height} px`;
+    }
+
+    // 更新影片預估幀數與記憶體警告
+    function updateFrameEstimate() {
+      if (state.fileType !== 'video') return;
+      const start = Math.max(0, parseFloat(els.startTimeInput.value) || 0);
+      const end = Math.min(state.duration, parseFloat(els.endTimeInput.value) || state.duration);
+      const duration = Math.max(0.1, end - start);
+      const fps = parseInt(els.fpsRange.value, 10) || 12;
+      const estFrames = Math.max(1, Math.round(duration * fps));
+
+      els.estimatedFramesText.textContent = `${estFrames} 幀 (${duration.toFixed(1)} 秒)`;
+
+      if (estFrames > 180) {
+        els.estimatedFramesText.className = 'font-mono font-semibold text-amber-400';
+        els.memoryWarningBox.classList.remove('hidden');
+      } else {
+        els.estimatedFramesText.className = 'font-mono font-semibold text-emerald-400';
+        els.memoryWarningBox.classList.add('hidden');
+      }
+    }
+
+    // 切換預覽分頁
+    function switchPreviewTab(tab) {
+      if (tab === 'source') {
+        els.tabSourceBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition';
+        els.tabResultBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition';
+        els.previewBadge.textContent = '來源預覽';
+        els.resultWebpPreview.classList.add('hidden');
+
+        if (state.fileType === 'video') {
+          els.sourceVideoPreview.classList.remove('hidden');
+          els.sourceImgPreview.classList.add('hidden');
+        } else {
+          els.sourceImgPreview.classList.remove('hidden');
+          els.sourceVideoPreview.classList.add('hidden');
+        }
+      } else {
+        els.tabResultBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition';
+        els.tabSourceBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition';
+        els.previewBadge.textContent = 'WebP 輸出預覽';
+        els.sourceImgPreview.classList.add('hidden');
+        els.sourceVideoPreview.classList.add('hidden');
+        els.sourceVideoPreview.pause();
+        els.resultWebpPreview.classList.remove('hidden');
+      }
+    }
+
+    // 輔助：將 Canvas 轉為單幀 WebP Uint8Array
+    function canvasToWebPBytes(canvas, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(async (blob) => {
+          if (!blob) {
+            reject(new Error('瀏覽器 Canvas 無法輸出 WebP 格式'));
+            return;
+          }
+          const buf = await blob.arrayBuffer();
+          resolve(new Uint8Array(buf));
+        }, 'image/webp', quality);
+      });
+    }
+
+    // 輔助：更新進度條 UI
+    function updateProgress(current, total, startTimeMs, titleText = '正在擷取影格並編碼 WebP...') {
+      const pct = total > 0 ? Math.min(100, Math.round((current / total) * 100)) : 0;
+      els.progressTitle.textContent = titleText;
+      els.progressDetail.textContent = `已處理 ${current} / ${total} 幀`;
+      els.progressBar.style.width = `${pct}%`;
+      els.progressPercent.textContent = `${pct}%`;
+
+      if (current > 0 && current < total) {
+        const elapsed = (performance.now() - startTimeMs) / 1000;
+        const avgPerFrame = elapsed / current;
+        const remaining = Math.ceil(avgPerFrame * (total - current));
+        els.progressEta.textContent = `預估剩餘：約 ${remaining} 秒`;
+      } else if (current >= total) {
+        els.progressEta.textContent = '正在封裝 WebP 容器...';
+      } else {
+        els.progressEta.textContent = '預估剩餘：計算中...';
+      }
+    }
+
+    // 執行轉檔流程
+    async function startConversion() {
+      if (!state.file || state.isConverting) return;
+
+      state.isConverting = true;
+      state.cancelRequested = false;
+      els.convertBtn.disabled = true;
+      els.progressOverlay.classList.remove('hidden');
+      els.exportPanel.classList.add('hidden');
+
+      const quality = parseInt(els.qualityRange.value, 10) / 100;
+      const { width, height } = getTargetDimensions();
+      const loopCount = els.loopCheckbox.checked ? 0 : 1;
+      const canvas = els.workCanvas;
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+
+      const startTimeMs = performance.now();
+
+      try {
+        let outputBlob = null;
+        let finalFrameCount = 1;
+
+        if (state.fileType === 'image' || (state.fileType === 'gif' && !state.isAnimatedGif)) {
+          // 1. 靜態圖片轉單幀 WebP（若已去背編輯則使用編輯後畫布）
+          updateProgress(0, 1, startTimeMs, '正在編碼高品質靜態 WebP...');
+          ctx.clearRect(0, 0, width, height);
+          const imgSource = (cutoutState.hasEdited && cutoutState.editorCanvas)
+            ? cutoutState.editorCanvas
+            : els.sourceImgPreview;
+          ctx.drawImage(imgSource, 0, 0, width, height);
+          const bytes = await canvasToWebPBytes(canvas, quality);
+          outputBlob = new Blob([bytes], { type: 'image/webp' });
+          updateProgress(1, 1, startTimeMs);
+          finalFrameCount = 1;
+
+        } else if (state.fileType === 'gif' && state.isAnimatedGif) {
+          // 2. 動態 GIF 轉動態 WebP
+          updateProgress(0, 1, startTimeMs, '正在解析動態 GIF 影格...');
+          const arrayBuffer = await state.file.arrayBuffer();
+          const rawFrames = await GifFrameExtractor.extract(arrayBuffer, width, height);
+          finalFrameCount = rawFrames.length;
+
+          const encodedFrames = [];
+          for (let i = 0; i < rawFrames.length; i++) {
+            if (state.cancelRequested) throw new Error('USER_CANCELLED');
+            ctx.putImageData(rawFrames[i].imageData, 0, 0);
+            const webpBytes = await canvasToWebPBytes(canvas, quality);
+            encodedFrames.push({
+              bytes: webpBytes,
+              durationMs: rawFrames[i].durationMs
+            });
+            updateProgress(i + 1, rawFrames.length, startTimeMs, '正在將 GIF 影格編碼為動態 WebP...');
+          }
+
+          outputBlob = WebPAnimationMuxer.mux(encodedFrames, width, height, loopCount);
+
+        } else if (state.fileType === 'video') {
+          // 3. 影片逐幀擷取並編碼為動態 WebP
+          const fps = parseInt(els.fpsRange.value, 10) || 12;
+          const startSec = Math.max(0, parseFloat(els.startTimeInput.value) || 0);
+          const endSec = Math.min(state.duration, parseFloat(els.endTimeInput.value) || state.duration);
+
+          if (endSec <= startSec) {
+            throw new Error('結束時間必須大於開始時間');
+          }
+
+          const clipDuration = endSec - startSec;
+          const frameInterval = 1 / fps;
+          const totalFrames = Math.max(1, Math.round(clipDuration * fps));
+          const frameDurationMs = Math.round(1000 / fps);
+          finalFrameCount = totalFrames;
+
+          // 建立獨立離線 video 元件進行精準 seek 擷取
+          const captureVideo = document.createElement('video');
+          captureVideo.src = state.sourceUrl;
+          captureVideo.muted = true;
+          captureVideo.playsInline = true;
+          captureVideo.preload = 'auto';
+
+          await new Promise((res, rej) => {
+            captureVideo.onloadeddata = res;
+            captureVideo.onerror = () => rej(new Error('影片影格擷取器初始化失敗'));
+          });
+
+          const encodedFrames = [];
+
+          for (let i = 0; i < totalFrames; i++) {
+            if (state.cancelRequested) throw new Error('USER_CANCELLED');
+
+            const targetTime = Math.min(state.duration - 0.01, startSec + i * frameInterval);
+
+            // 等待影片精準定位到 targetTime
+            await new Promise((resolve) => {
+              let settled = false;
+              const onSeeked = () => {
+                if (settled) return;
+                settled = true;
+                captureVideo.removeEventListener('seeked', onSeeked);
+                resolve();
+              };
+              captureVideo.addEventListener('seeked', onSeeked);
+              captureVideo.currentTime = targetTime;
+              // 安全逾時保護（避免某些關鍵幀卡住）
+              setTimeout(() => {
+                if (!settled) {
+                  settled = true;
+                  captureVideo.removeEventListener('seeked', onSeeked);
+                  resolve();
+                }
+              }, 800);
+            });
+
+            ctx.clearRect(0, 0, width, height);
+            ctx.drawImage(captureVideo, 0, 0, width, height);
+            const webpBytes = await canvasToWebPBytes(canvas, quality);
+            encodedFrames.push({
+              bytes: webpBytes,
+              durationMs: frameDurationMs
+            });
+
+            updateProgress(i + 1, totalFrames, startTimeMs, '正在逐幀擷取影片並編碼動態 WebP...');
+          }
+
+          outputBlob = WebPAnimationMuxer.mux(encodedFrames, width, height, loopCount);
+        }
+
+        // 完成處理，更新結果預覽與統計資訊
+        if (state.resultUrl) URL.revokeObjectURL(state.resultUrl);
+        state.resultBlob = outputBlob;
+        state.resultUrl = URL.createObjectURL(outputBlob);
+
+        els.resultWebpPreview.src = state.resultUrl;
+        els.tabResultBtn.disabled = false;
+        switchPreviewTab('result');
+
+        // 計算大小變化
+        const origSize = state.file.size;
+        const newSize = outputBlob.size;
+        const diffRatio = ((origSize - newSize) / origSize) * 100;
+
+        els.statOriginalSize.textContent = formatBytes(origSize);
+        els.statOutputSize.textContent = formatBytes(newSize);
+        els.statFrameInfo.textContent = finalFrameCount > 1
+          ? `${finalFrameCount} 幀 (${width}×${height})`
+          : `單幀 (${width}×${height})`;
+
+        if (diffRatio >= 0) {
+          els.compressionBadge.textContent = `減少 ${diffRatio.toFixed(1)}% 體積`;
+          els.compressionBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        } else {
+          els.compressionBadge.textContent = `增加 ${Math.abs(diffRatio).toFixed(1)}% 體積`;
+          els.compressionBadge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        }
+
+        els.exportPanel.classList.remove('hidden');
+        showToast('WebP 轉換完成！您可以預覽效果並選擇存檔路徑。', 'success');
+
+      } catch (err) {
+        if (err.message === 'USER_CANCELLED') {
+          showToast('已取消轉檔作業。', 'info');
+        } else {
+          console.error(err);
+          showToast(`轉檔過程發生錯誤：${err.message}`, 'error');
+        }
+      } finally {
+        state.isConverting = false;
+        els.convertBtn.disabled = false;
+        els.progressOverlay.classList.add('hidden');
+      }
+    }
+
+    // 儲存輸出檔案（優先使用 File System Access API 選擇路徑與檔名）
+    async function saveOutputWebP() {
+      if (!state.resultBlob) {
+        showToast('尚未產生可儲存的 WebP 檔案。', 'warning');
+        return;
+      }
+
+      // 清理使用者輸入的檔名並確保附帶 .webp
+      let rawName = els.outputFilenameInput.value.trim() || 'output';
+      rawName = rawName.replace(/[\\/:*?"<>|]/g, '_'); // 過濾非法檔名字元
+      if (!rawName.toLowerCase().endsWith('.webp')) {
+        rawName += '.webp';
+      }
+
+      // 方案 A：使用現代瀏覽器原生 showSaveFilePicker 讓使用者挑選存檔路徑與檔名
+      if (state.supportsSavePicker) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: rawName,
+            types: [
+              {
+                description: 'WebP 影像 / 動態圖檔 (*.webp)',
+                accept: { 'image/webp': ['.webp'] }
+              }
+            ]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(state.resultBlob);
+          await writable.close();
+          showToast(`已成功儲存檔案至您指定的路徑：${handle.name}`, 'success');
+          return;
+        } catch (err) {
+          // 若使用者主動按「取消」關閉存檔對話框，不觸發 fallback
+          if (err.name === 'AbortError') {
+            showToast('已取消儲存檔案。', 'info');
+            return;
+          }
+          // 若在受限 iframe 內觸發 SecurityError，平滑降級為標準下載
+          console.warn('showSaveFilePicker 無法在此環境執行，降級為標準下載:', err);
+        }
+      }
+
+      // 方案 B：相容性降級下載 (<a download>)
+      const a = document.createElement('a');
+      a.href = state.resultUrl;
+      a.download = rawName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(`已開始下載「${rawName}」至您的預設下載資料夾。`, 'success');
+    }
+
+    // 啟動應用程式
+    window.addEventListener('DOMContentLoaded', initApp);
+    // =========================================================================
+    // 去背、貝茲多邊形套索、縮放抓移、長按/右鍵選單與變形控制器
+    // =========================================================================
+    (function setupCutoutEditor() {
+      const modal = document.getElementById('cutoutEditorModal');
+      const openBtn = document.getElementById('openCutoutEditorBtn');
+      const closeBtn = document.getElementById('editorCloseBtn');
+      const applyBtn = document.getElementById('editorApplyBtn');
+      const viewport = document.getElementById('cutoutViewport');
+      const canvas = document.getElementById('cutoutCanvas');
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const zoomLevelText = document.getElementById('zoomLevelText');
+      const resetViewBtn = document.getElementById('resetViewBtn');
+
+      const contextMenu = document.getElementById('cutoutContextMenu');
+      const ctxCutBtn = document.getElementById('ctxCutBtn');
+      const ctxPasteBtn = document.getElementById('ctxPasteBtn');
+      const ctxRotCCWBtn = document.getElementById('ctxRotCCWBtn');
+      const ctxRotCWBtn = document.getElementById('ctxRotCWBtn');
+      const ctxFlipHBtn = document.getElementById('ctxFlipHBtn');
+      const ctxFlipVBtn = document.getElementById('ctxFlipVBtn');
+
+      const toolLassoBtn = document.getElementById('toolLassoBtn');
+      const toolWandBtn = document.getElementById('toolWandBtn');
+      const toolMoveBtn = document.getElementById('toolMoveBtn');
+      const toolPanBtn = document.getElementById('toolPanBtn');
+      const tolRange = document.getElementById('wandToleranceRange');
+      const tolVal = document.getElementById('wandToleranceValue');
+
+      const cutBtn = document.getElementById('lassoCutBtn');
+      const copyBtn = document.getElementById('lassoCopyBtn');
+      const pasteBtn = document.getElementById('pasteLayerBtn');
+      const commitBtn = document.getElementById('commitLayerBtn');
+      const flipHBtn = document.getElementById('flipHBtn');
+      const flipVBtn = document.getElementById('flipVBtn');
+      const rotCCWBtn = document.getElementById('rotateCCWBtn');
+      const rotCWBtn = document.getElementById('rotateCWBtn');
+      const rotRange = document.getElementById('rotateAngleRange');
+      const rotVal = document.getElementById('rotateAngleValue');
+      const undoBtn = document.getElementById('editorUndoBtn');
+      const resetBtn = document.getElementById('editorResetBtn');
+
+      // 互動狀態（雙指縮放、中鍵抓移、貝茲拖曳、長按選單）
+      const activePointers = new Map();
+      let pinchPrevDist = 0;
+      let pinchPrevMid = null;
+      let wasPinching = false;
+      let panSession = null; // { pointerId, startX, startY, origPanX, origPanY }
+      let lassoDraft = null; // { pointerId, startPt, startClientX, startClientY, nodeAdded, activeIdx, pointerType }
+      let longPressTimer = null;
+      let spacePressed = false;
+      let historyGuardActive = false;
+      let isClosingProgrammatically = false;
+
+      function activateBackGuard() {
+        if (historyGuardActive) return;
+        try {
+          history.pushState({ cutoutEditorGuard: true }, '');
+          historyGuardActive = true;
+        } catch (_) {}
+      }
+
+      function releaseBackGuard() {
+        if (!historyGuardActive) return;
+        historyGuardActive = false;
+        if (history.state && history.state.cutoutEditorGuard) {
+          isClosingProgrammatically = true;
+          history.back();
+        }
+      }
+
+      function cancelLongPress() {
+        if (longPressTimer) {
+          clearTimeout(longPressTimer);
+          longPressTimer = null;
+        }
+      }
+
+      function hideContextMenu() {
+        contextMenu?.classList.add('hidden');
+      }
+
+      function showContextMenu(clientX, clientY) {
+        if (!contextMenu) return;
+        cutoutState.contextCanvasPos = getCanvasPointFromClient(clientX, clientY);
+        const hasSelection = cutoutState.lassoClosed && cutoutState.lassoPoints.length >= 3;
+        const canCut = hasSelection || Boolean(cutoutState.floatingLayer);
+        ctxCutBtn.disabled = !canCut;
+        ctxPasteBtn.disabled = !cutoutState.clipboardCanvas;
+
+        contextMenu.classList.remove('hidden');
+        lucide.createIcons({ root: contextMenu });
+        const menuW = contextMenu.offsetWidth || 176;
+        const menuH = contextMenu.offsetHeight || 220;
+        const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, clientX));
+        const top = Math.max(8, Math.min(window.innerHeight - menuH - 8, clientY));
+        contextMenu.style.left = `${left}px`;
+        contextMenu.style.top = `${top}px`;
+      }
+
+      function setRotateSliderUI(deg) {
+        const normalized = ((Math.round(deg) % 360) + 360) % 360;
+        if (rotRange) rotRange.value = normalized;
+        if (rotVal) rotVal.textContent = `${normalized}°`;
+      }
+
+      function applyViewportTransform() {
+        if (!cutoutState.editorCanvas) return;
+        canvas.style.width = `${cutoutState.editorCanvas.width}px`;
+        canvas.style.height = `${cutoutState.editorCanvas.height}px`;
+        canvas.style.transform = `translate(${cutoutState.panX}px, ${cutoutState.panY}px) scale(${cutoutState.zoom})`;
+        if (zoomLevelText) {
+          zoomLevelText.textContent = `${Math.round(cutoutState.zoom * 100)}%`;
+        }
+      }
+
+      function fitCanvasToViewport() {
+        if (!cutoutState.editorCanvas || !viewport) return;
+        const vpW = viewport.clientWidth || 640;
+        const vpH = viewport.clientHeight || 480;
+        const cw = cutoutState.editorCanvas.width;
+        const ch = cutoutState.editorCanvas.height;
+        const fitZoom = Math.min((vpW - 24) / cw, (vpH - 24) / ch, 1);
+        cutoutState.zoom = Math.max(0.1, fitZoom);
+        cutoutState.panX = (vpW - cw * cutoutState.zoom) / 2;
+        cutoutState.panY = (vpH - ch * cutoutState.zoom) / 2;
+        applyViewportTransform();
+        renderEditor();
+      }
+
+      function zoomAtViewportPoint(vpX, vpY, newZoom) {
+        const clamped = Math.max(0.1, Math.min(16, newZoom));
+        const imgX = (vpX - cutoutState.panX) / cutoutState.zoom;
+        const imgY = (vpY - cutoutState.panY) / cutoutState.zoom;
+        cutoutState.zoom = clamped;
+        cutoutState.panX = vpX - imgX * clamped;
+        cutoutState.panY = vpY - imgY * clamped;
+        applyViewportTransform();
+        renderEditor();
+      }
+
+      function getCanvasPointFromClient(clientX, clientY) {
+        const vpRect = viewport.getBoundingClientRect();
+        return {
+          x: (clientX - vpRect.left - cutoutState.panX) / cutoutState.zoom,
+          y: (clientY - vpRect.top - cutoutState.panY) / cutoutState.zoom
+        };
+      }
+
+      function getCanvasPoint(e) {
+        return getCanvasPointFromClient(e.clientX, e.clientY);
+      }
+
+      function ensureSourceCanvas() {
+        if (cutoutState.editorCanvas) return;
+        const off = document.createElement('canvas');
+        off.width = els.sourceImgPreview.naturalWidth || state.origWidth;
+        off.height = els.sourceImgPreview.naturalHeight || state.origHeight;
+        const octx = off.getContext('2d', { willReadFrequently: true });
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        octx.drawImage(els.sourceImgPreview, 0, 0, off.width, off.height);
+        cutoutState.editorCanvas = off;
+        cutoutState.editorCtx = octx;
+      }
+
+      function pushUndo() {
+        if (!cutoutState.editorCanvas) return;
+        const snap = document.createElement('canvas');
+        snap.width = cutoutState.editorCanvas.width;
+        snap.height = cutoutState.editorCanvas.height;
+        const sctx = snap.getContext('2d');
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        sctx.drawImage(cutoutState.editorCanvas, 0, 0);
+        cutoutState.undoStack.push(snap);
+        if (cutoutState.undoStack.length > 20) cutoutState.undoStack.shift();
+        syncButtons();
+      }
+
+      function syncButtons() {
+        const hasSelection = cutoutState.lassoClosed && cutoutState.lassoPoints.length >= 3;
+        cutBtn.disabled = !hasSelection;
+        copyBtn.disabled = !hasSelection;
+        pasteBtn.disabled = !cutoutState.clipboardCanvas;
+        undoBtn.disabled = cutoutState.undoStack.length === 0;
+        commitBtn.classList.toggle('hidden', !cutoutState.floatingLayer);
+      }
+
+      function setTool(t) {
+        cutoutState.tool = t;
+        const activeCls = 'px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-medium flex items-center gap-1.5';
+        const idleCls = 'px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5';
+        toolLassoBtn.className = t === 'lasso' ? activeCls : idleCls;
+        toolWandBtn.className = t === 'wand' ? activeCls : idleCls;
+        toolMoveBtn.className = t === 'move' ? activeCls : idleCls;
+        if (toolPanBtn) toolPanBtn.className = t === 'pan' ? activeCls : idleCls;
+        canvas.style.cursor = (t === 'move' || t === 'pan') ? 'grab' : 'crosshair';
+      }
+
+      function drawFloatingLayer(targetCtx, fl, drawBorder = false) {
+        targetCtx.save();
+        targetCtx.setTransform(1, 0, 0, 1, 0, 0);
+        targetCtx.translate(fl.cx, fl.cy);
+        targetCtx.rotate((fl.angle * Math.PI) / 180);
+        targetCtx.scale(fl.flipH ? -1 : 1, fl.flipV ? -1 : 1);
+        targetCtx.drawImage(fl.canvas, -fl.canvas.width / 2, -fl.canvas.height / 2);
+        if (drawBorder) {
+          const invZ = 1 / Math.max(0.2, cutoutState.zoom);
+          targetCtx.strokeStyle = '#38bdf8';
+          targetCtx.setLineDash([6 * invZ, 4 * invZ]);
+          targetCtx.lineWidth = 2 * invZ;
+          targetCtx.strokeRect(-fl.canvas.width / 2, -fl.canvas.height / 2, fl.canvas.width, fl.canvas.height);
+        }
+        targetCtx.restore();
+      }
+
+      function isPointInFloatingLayer(pt, fl) {
+        const dx = pt.x - fl.cx;
+        const dy = pt.y - fl.cy;
+        const rad = (-fl.angle * Math.PI) / 180;
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        const localX = dx * cos - dy * sin;
+        const localY = dx * sin + dy * cos;
+        const pad = 12 / Math.max(0.2, cutoutState.zoom);
+        return (
+          Math.abs(localX) <= fl.canvas.width / 2 + pad &&
+          Math.abs(localY) <= fl.canvas.height / 2 + pad
+        );
+      }
+
+      function tracePolygonPath(targetCtx, includePreviewPtr = false) {
+        const pts = cutoutState.lassoPoints;
+        if (pts.length === 0) return;
+        targetCtx.beginPath();
+        targetCtx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) {
+          const prev = pts[i - 1];
+          const curr = pts[i];
+          targetCtx.bezierCurveTo(prev.outX, prev.outY, curr.inX, curr.inY, curr.x, curr.y);
+        }
+        if (cutoutState.lassoClosed && pts.length >= 2) {
+          const last = pts[pts.length - 1];
+          const first = pts[0];
+          targetCtx.bezierCurveTo(last.outX, last.outY, first.inX, first.inY, first.x, first.y);
+          targetCtx.closePath();
+        } else if (includePreviewPtr && cutoutState.pointerPos && !lassoDraft) {
+          const last = pts[pts.length - 1];
+          const ptr = cutoutState.pointerPos;
+          targetCtx.bezierCurveTo(last.outX, last.outY, ptr.x, ptr.y, ptr.x, ptr.y);
+        }
+      }
+
+      function renderEditor() {
+        if (!cutoutState.editorCanvas) return;
+        const src = cutoutState.editorCanvas;
+        if (canvas.width !== src.width) canvas.width = src.width;
+        if (canvas.height !== src.height) canvas.height = src.height;
+        applyViewportTransform();
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(src, 0, 0);
+
+        if (cutoutState.floatingLayer) {
+          drawFloatingLayer(ctx, cutoutState.floatingLayer, true);
+        }
+
+        const pts = cutoutState.lassoPoints;
+        if (pts.length > 0) {
+          const invZ = 1 / Math.max(0.2, cutoutState.zoom);
+          ctx.save();
+          tracePolygonPath(ctx, !cutoutState.lassoClosed);
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.18)';
+          if (cutoutState.lassoClosed) ctx.fill();
+          ctx.strokeStyle = '#818cf8';
+          ctx.lineWidth = 2 * invZ;
+          ctx.setLineDash([6 * invZ, 4 * invZ]);
+          ctx.stroke();
+
+          ctx.setLineDash([]);
+          for (const p of pts) {
+            const hasHandle =
+              Math.hypot(p.outX - p.x, p.outY - p.y) > 0.5 ||
+              Math.hypot(p.inX - p.x, p.inY - p.y) > 0.5;
+            if (hasHandle) {
+              ctx.strokeStyle = '#38bdf8';
+              ctx.lineWidth = 1.2 * invZ;
+              ctx.beginPath();
+              ctx.moveTo(p.inX, p.inY);
+              ctx.lineTo(p.outX, p.outY);
+              ctx.stroke();
+
+              for (const [hx, hy] of [[p.inX, p.inY], [p.outX, p.outY]]) {
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(hx, hy, 3 * invZ, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 4 * invZ, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#4f46e5';
+            ctx.lineWidth = 1.5 * invZ;
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+        syncButtons();
+      }
+
+      function getBezierBounds(pts) {
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        const addPt = (x, y) => {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        };
+        const segCount = pts.length;
+        for (let i = 0; i < segCount; i++) {
+          const p0 = pts[i];
+          const p3 = pts[(i + 1) % segCount];
+          for (let s = 0; s <= 20; s++) {
+            const t = s / 20;
+            const mt = 1 - t;
+            const x =
+              mt * mt * mt * p0.x +
+              3 * mt * mt * t * p0.outX +
+              3 * mt * t * t * p3.inX +
+              t * t * t * p3.x;
+            const y =
+              mt * mt * mt * p0.y +
+              3 * mt * mt * t * p0.outY +
+              3 * mt * t * t * p3.inY +
+              t * t * t * p3.y;
+            addPt(x, y);
+          }
+        }
+        return { minX, minY, maxX, maxY };
+      }
+
+      function extractPolygonSelection() {
+        const pts = cutoutState.lassoPoints;
+        const bounds = getBezierBounds(pts);
+        const minX = Math.max(0, Math.floor(bounds.minX));
+        const minY = Math.max(0, Math.floor(bounds.minY));
+        const maxX = Math.min(cutoutState.editorCanvas.width, Math.ceil(bounds.maxX));
+        const maxY = Math.min(cutoutState.editorCanvas.height, Math.ceil(bounds.maxY));
+        const bw = Math.max(1, maxX - minX);
+        const bh = Math.max(1, maxY - minY);
+
+        const clip = document.createElement('canvas');
+        clip.width = bw;
+        clip.height = bh;
+        const cctx = clip.getContext('2d');
+        cctx.save();
+        cctx.setTransform(1, 0, 0, 1, 0, 0);
+        cctx.translate(-minX, -minY);
+        tracePolygonPath(cctx, false);
+        cctx.clip();
+        cctx.drawImage(cutoutState.editorCanvas, 0, 0);
+        cctx.restore();
+
+        return {
+          canvas: clip,
+          cx: minX + bw / 2,
+          cy: minY + bh / 2
+        };
+      }
+
+      function clearPolygonSelectionOnCanvas() {
+        const ectx = cutoutState.editorCtx;
+        ectx.save();
+        ectx.setTransform(1, 0, 0, 1, 0, 0);
+        tracePolygonPath(ectx, false);
+        ectx.clip();
+        ectx.clearRect(0, 0, cutoutState.editorCanvas.width, cutoutState.editorCanvas.height);
+        ectx.restore();
+      }
+
+      function bakeFloatingLayerToCanvas(fl) {
+        const rad = (fl.angle * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const bw = Math.max(1, Math.round(fl.canvas.width * cos + fl.canvas.height * sin));
+        const bh = Math.max(1, Math.round(fl.canvas.width * sin + fl.canvas.height * cos));
+        const out = document.createElement('canvas');
+        out.width = bw;
+        out.height = bh;
+        const octx = out.getContext('2d');
+        octx.save();
+        octx.translate(bw / 2, bh / 2);
+        octx.rotate(rad);
+        octx.scale(fl.flipH ? -1 : 1, fl.flipV ? -1 : 1);
+        octx.drawImage(fl.canvas, -fl.canvas.width / 2, -fl.canvas.height / 2);
+        octx.restore();
+        return out;
+      }
+
+      function performCutAction() {
+        if (cutoutState.floatingLayer) {
+          const fl = cutoutState.floatingLayer;
+          cutoutState.clipboardCanvas = bakeFloatingLayerToCanvas(fl);
+          cutoutState.clipboardCenter = { cx: fl.cx, cy: fl.cy };
+          cutoutState.floatingLayer = null;
+          setRotateSliderUI(0);
+          renderEditor();
+          showToast('已剪下浮動圖層', 'success');
+          return;
+        }
+        if (!cutoutState.lassoClosed || cutoutState.lassoPoints.length < 3) return;
+        cutoutState.wholeRotateBase = null;
+        setRotateSliderUI(0);
+        pushUndo();
+        const extracted = extractPolygonSelection();
+        cutoutState.clipboardCanvas = extracted.canvas;
+        cutoutState.clipboardCenter = { cx: extracted.cx, cy: extracted.cy };
+        clearPolygonSelectionOnCanvas();
+        cutoutState.lassoPoints = [];
+        cutoutState.lassoClosed = false;
+        cutoutState.hasEdited = true;
+        renderEditor();
+        showToast('已剪下選取區域並挖空為透明', 'success');
+      }
+
+      function performPasteAction(targetPos = null) {
+        if (!cutoutState.clipboardCanvas) return;
+        if (cutoutState.floatingLayer) {
+          commitFloatingLayer(true);
+        }
+        const cp = document.createElement('canvas');
+        cp.width = cutoutState.clipboardCanvas.width;
+        cp.height = cutoutState.clipboardCanvas.height;
+        cp.getContext('2d').drawImage(cutoutState.clipboardCanvas, 0, 0);
+
+        let cx, cy;
+        if (targetPos) {
+          cx = targetPos.x;
+          cy = targetPos.y;
+        } else {
+          const baseCenter = cutoutState.clipboardCenter || {
+            cx: cutoutState.editorCanvas.width / 2,
+            cy: cutoutState.editorCanvas.height / 2
+          };
+          cx = Math.min(cutoutState.editorCanvas.width - 10, baseCenter.cx + 20);
+          cy = Math.min(cutoutState.editorCanvas.height - 10, baseCenter.cy + 20);
+        }
+
+        cutoutState.floatingLayer = {
+          canvas: cp,
+          cx,
+          cy,
+          angle: 0,
+          flipH: false,
+          flipV: false,
+          dragging: false,
+          dragStartX: 0,
+          dragStartY: 0,
+          origCx: cx,
+          origCy: cy
+        };
+        cutoutState.lassoPoints = [];
+        cutoutState.lassoClosed = false;
+        setRotateSliderUI(0);
+        renderEditor();
+        showToast('已貼上選取區，直接按住圖層即可拖動，調整完按「確認蓋印」', 'info');
+      }
+
+      function liftSelectionToFloatingLayer() {
+        if (!cutoutState.lassoClosed || cutoutState.lassoPoints.length < 3) return false;
+        cutoutState.wholeRotateBase = null;
+        pushUndo();
+        const extracted = extractPolygonSelection();
+        clearPolygonSelectionOnCanvas();
+        cutoutState.lassoPoints = [];
+        cutoutState.lassoClosed = false;
+        cutoutState.floatingLayer = {
+          canvas: extracted.canvas,
+          cx: extracted.cx,
+          cy: extracted.cy,
+          angle: 0,
+          flipH: false,
+          flipV: false,
+          dragging: false,
+          dragStartX: 0,
+          dragStartY: 0,
+          origCx: extracted.cx,
+          origCy: extracted.cy
+        };
+        cutoutState.hasEdited = true;
+        setRotateSliderUI(0);
+        return true;
+      }
+
+      function commitFloatingLayer(silent = false) {
+        const fl = cutoutState.floatingLayer;
+        if (!fl) return;
+        pushUndo();
+        drawFloatingLayer(cutoutState.editorCtx, fl, false);
+        cutoutState.floatingLayer = null;
+        cutoutState.wholeRotateBase = null;
+        cutoutState.hasEdited = true;
+        setRotateSliderUI(0);
+        renderEditor();
+        if (!silent) showToast('已將浮動圖層蓋印至畫布', 'success');
+      }
+
+      function magicWandRemoveBg(startX, startY, tolerance) {
+        cutoutState.wholeRotateBase = null;
+        setRotateSliderUI(0);
+        const src = cutoutState.editorCanvas;
+        const sctx = cutoutState.editorCtx;
+        sctx.setTransform(1, 0, 0, 1, 0, 0);
+        const w = src.width;
+        const h = src.height;
+        const img = sctx.getImageData(0, 0, w, h);
+        const data = img.data;
+
+        const sx = Math.max(0, Math.min(w - 1, Math.floor(startX)));
+        const sy = Math.max(0, Math.min(h - 1, Math.floor(startY)));
+        const sIdx = (sy * w + sx) * 4;
+        if (data[sIdx + 3] === 0) return;
+
+        const sr = data[sIdx], sg = data[sIdx + 1], sb = data[sIdx + 2];
+        const visited = new Uint8Array(w * h);
+        const queue = new Int32Array(w * h);
+        let head = 0, tail = 0;
+
+        const startPixel = sy * w + sx;
+        visited[startPixel] = 1;
+        queue[tail++] = startPixel;
+
+        const tolSq = tolerance * tolerance * 3;
+        while (head < tail) {
+          const p = queue[head++];
+          const px = p % w;
+          const py = (p - px) / w;
+          const idx = p * 4;
+          const dr = data[idx] - sr;
+          const dg = data[idx + 1] - sg;
+          const db = data[idx + 2] - sb;
+          if (dr * dr + dg * dg + db * db <= tolSq) {
+            data[idx + 3] = 0;
+            if (px > 0 && !visited[p - 1]) { visited[p - 1] = 1; queue[tail++] = p - 1; }
+            if (px < w - 1 && !visited[p + 1]) { visited[p + 1] = 1; queue[tail++] = p + 1; }
+            if (py > 0 && !visited[p - w]) { visited[p - w] = 1; queue[tail++] = p - w; }
+            if (py < h - 1 && !visited[p + w]) { visited[p + w] = 1; queue[tail++] = p + w; }
+          }
+        }
+
+        pushUndo();
+        sctx.putImageData(img, 0, 0);
+        cutoutState.hasEdited = true;
+        renderEditor();
+        showToast('已完成魔術棒去背', 'success');
+      }
+
+      function transformWholeCanvas(mode) {
+        if (!cutoutState.editorCanvas) return;
+        cutoutState.wholeRotateBase = null;
+        pushUndo();
+        const src = cutoutState.editorCanvas;
+        const w = src.width, h = src.height;
+        const out = document.createElement('canvas');
+        const octx = out.getContext('2d', { willReadFrequently: true });
+
+        if (mode === 'flipH') {
+          out.width = w; out.height = h;
+          octx.save();
+          octx.translate(w, 0); octx.scale(-1, 1);
+          octx.drawImage(src, 0, 0);
+          octx.restore();
+        } else if (mode === 'flipV') {
+          out.width = w; out.height = h;
+          octx.save();
+          octx.translate(0, h); octx.scale(1, -1);
+          octx.drawImage(src, 0, 0);
+          octx.restore();
+        } else if (mode === 'rotCW' || mode === 'rotCCW') {
+          out.width = h; out.height = w;
+          octx.save();
+          octx.translate(out.width / 2, out.height / 2);
+          octx.rotate(mode === 'rotCW' ? Math.PI / 2 : -Math.PI / 2);
+          octx.drawImage(src, -w / 2, -h / 2);
+          octx.restore();
+        }
+
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+        cutoutState.editorCanvas = out;
+        cutoutState.editorCtx = octx;
+        cutoutState.hasEdited = true;
+        setRotateSliderUI(0);
+        renderEditor();
+      }
+
+      function applyTransformAction(mode) {
+        if (!cutoutState.editorCanvas) return;
+        if (!cutoutState.floatingLayer && cutoutState.lassoClosed && cutoutState.lassoPoints.length >= 3) {
+          liftSelectionToFloatingLayer();
+        }
+        const fl = cutoutState.floatingLayer;
+        if (fl) {
+          if (mode === 'flipH') fl.flipH = !fl.flipH;
+          else if (mode === 'flipV') fl.flipV = !fl.flipV;
+          else if (mode === 'rotCW') fl.angle = (fl.angle + 90) % 360;
+          else if (mode === 'rotCCW') fl.angle = (fl.angle - 90 + 360) % 360;
+          setRotateSliderUI(fl.angle);
+          renderEditor();
+          return;
+        }
+        transformWholeCanvas(mode);
+      }
+
+      function addOrCloseLassoNode(pt) {
+        cutoutState.wholeRotateBase = null;
+        if (cutoutState.lassoClosed) {
+          cutoutState.lassoPoints = [{ x: pt.x, y: pt.y, inX: pt.x, inY: pt.y, outX: pt.x, outY: pt.y }];
+          cutoutState.lassoClosed = false;
+          return 0;
+        }
+        const closeRadius = 14 / Math.max(0.2, cutoutState.zoom);
+        if (cutoutState.lassoPoints.length >= 3) {
+          const p0 = cutoutState.lassoPoints[0];
+          if (Math.hypot(pt.x - p0.x, pt.y - p0.y) < closeRadius) {
+            cutoutState.lassoClosed = true;
+            return 0;
+          }
+        }
+        cutoutState.lassoPoints.push({ x: pt.x, y: pt.y, inX: pt.x, inY: pt.y, outX: pt.x, outY: pt.y });
+        return cutoutState.lassoPoints.length - 1;
+      }
+
+      // 防止行動裝置在畫布視窗上雙指縮放整個網頁
+      viewport.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        if (e.touches.length >= 2) e.preventDefault();
+      }, { passive: false });
+      viewport.addEventListener('touchmove', (e) => {
+        if (e.target.closest('button')) return;
+        e.preventDefault();
+      }, { passive: false });
+
+      // 滑鼠滾輪以游標為中心縮放畫布
+      viewport.addEventListener('wheel', (e) => {
+        if (!cutoutState.editorCanvas) return;
+        e.preventDefault();
+        hideContextMenu();
+        const vpRect = viewport.getBoundingClientRect();
+        const vpX = e.clientX - vpRect.left;
+        const vpY = e.clientY - vpRect.top;
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+        zoomAtViewportPoint(vpX, vpY, cutoutState.zoom * factor);
+      }, { passive: false });
+
+      // 攔截畫布上的滑鼠中鍵與右鍵原生事件（減少瀏覽器或行動端誤觸捲動與返回）
+      ['mousedown', 'mouseup', 'auxclick'].forEach((evtName) => {
+        viewport.addEventListener(evtName, (e) => {
+          if (e.button === 1 || e.button === 2) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        });
+      });
+
+      // 滑鼠右鍵彈出選單
+      viewport.addEventListener('contextmenu', (e) => {
+        if (!cutoutState.editorCanvas) return;
+        e.preventDefault();
+        e.stopPropagation();
+        cancelLongPress();
+        showContextMenu(e.clientX, e.clientY);
+      });
+
+      viewport.addEventListener('pointerdown', (e) => {
+        if (!cutoutState.editorCanvas) return;
+        if (e.target.closest('button')) return;
+        hideContextMenu();
+
+        // 滑鼠中鍵抓移畫布
+        if (e.button === 1) {
+          e.preventDefault();
+          cancelLongPress();
+          panSession = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origPanX: cutoutState.panX,
+            origPanY: cutoutState.panY
+          };
+          viewport.style.cursor = 'grabbing';
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+
+        // 右鍵由 contextmenu 事件處理
+        if (e.button === 2) {
+          e.preventDefault();
+          return;
+        }
+
+        // 追蹤觸控多指
+        if (e.pointerType === 'touch') {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePointers.size === 2) {
+            cancelLongPress();
+            lassoDraft = null;
+            panSession = null;
+            if (cutoutState.floatingLayer) cutoutState.floatingLayer.dragging = false;
+            wasPinching = true;
+            const pts = Array.from(activePointers.values());
+            pinchPrevDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const vpRect = viewport.getBoundingClientRect();
+            pinchPrevMid = {
+              x: (pts[0].x + pts[1].x) / 2 - vpRect.left,
+              y: (pts[0].y + pts[1].y) / 2 - vpRect.top
+            };
+            return;
+          }
+          if (activePointers.size > 2) return;
+        }
+
+        const pt = getCanvasPoint(e);
+
+        // 觸控或滑鼠左鍵長按彈出快捷選單（移動超過門檻或雙指則自動取消）
+        if (e.pointerType === 'touch' || e.button === 0) {
+          const sx = e.clientX, sy = e.clientY;
+          cancelLongPress();
+          longPressTimer = setTimeout(() => {
+            longPressTimer = null;
+            lassoDraft = null;
+            panSession = null;
+            if (cutoutState.floatingLayer) cutoutState.floatingLayer.dragging = false;
+            viewport.style.cursor = '';
+            showContextMenu(sx, sy);
+          }, 480);
+        }
+
+        // 左鍵抓移畫布（抓移工具或按住空白鍵）
+        if (cutoutState.tool === 'pan' || spacePressed) {
+          panSession = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origPanX: cutoutState.panX,
+            origPanY: cutoutState.panY
+          };
+          viewport.style.cursor = 'grabbing';
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+          return;
+        }
+
+        // 若點在浮動圖層上：直接按住拖動
+        const fl = cutoutState.floatingLayer;
+        if (fl && isPointInFloatingLayer(pt, fl)) {
+          fl.dragging = true;
+          fl.dragStartX = pt.x;
+          fl.dragStartY = pt.y;
+          fl.origCx = fl.cx;
+          fl.origCy = fl.cy;
+          fl.startClientX = e.clientX;
+          fl.startClientY = e.clientY;
+          canvas.style.cursor = 'grabbing';
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+          return;
+        }
+
+        // 拖曳貼上層工具下點擊空白處也可直接抓移畫布
+        if (cutoutState.tool === 'move') {
+          panSession = {
+            pointerId: e.pointerId,
+            startX: e.clientX,
+            startY: e.clientY,
+            origPanX: cutoutState.panX,
+            origPanY: cutoutState.panY
+          };
+          viewport.style.cursor = 'grabbing';
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+          e.preventDefault();
+          return;
+        }
+
+        // 魔術棒去背（改於放開時觸發，避免滑鼠左鍵長按開選單時誤去背）
+        if (cutoutState.tool === 'wand') {
+          lassoDraft = {
+            pointerId: e.pointerId,
+            startPt: pt,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            isWandTap: true
+          };
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+
+        // 貝茲多邊形套索（拖曳或放開時才落點，避免左鍵長按開選單時誤增節點）
+        if (cutoutState.tool === 'lasso') {
+          lassoDraft = {
+            pointerId: e.pointerId,
+            startPt: pt,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            nodeAdded: false,
+            activeIdx: -1,
+            pointerType: e.pointerType
+          };
+          try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+      });
+
+      viewport.addEventListener('pointermove', (e) => {
+        if (!cutoutState.editorCanvas) return;
+
+        // 抓移畫布（中鍵、抓移工具或空白鍵+左鍵）
+        if (panSession && panSession.pointerId === e.pointerId) {
+          if (Math.hypot(e.clientX - panSession.startX, e.clientY - panSession.startY) > 6) {
+            cancelLongPress();
+          }
+          cutoutState.panX = panSession.origPanX + (e.clientX - panSession.startX);
+          cutoutState.panY = panSession.origPanY + (e.clientY - panSession.startY);
+          applyViewportTransform();
+          return;
+        }
+
+        // 雙指縮放與平移
+        if (e.pointerType === 'touch' && activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (activePointers.size === 2) {
+            const pts = Array.from(activePointers.values());
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            const vpRect = viewport.getBoundingClientRect();
+            const mid = {
+              x: (pts[0].x + pts[1].x) / 2 - vpRect.left,
+              y: (pts[0].y + pts[1].y) / 2 - vpRect.top
+            };
+            if (pinchPrevDist > 0 && pinchPrevMid) {
+              const imgX = (pinchPrevMid.x - cutoutState.panX) / cutoutState.zoom;
+              const imgY = (pinchPrevMid.y - cutoutState.panY) / cutoutState.zoom;
+              const nextZoom = Math.max(0.1, Math.min(16, cutoutState.zoom * (dist / pinchPrevDist)));
+              cutoutState.zoom = nextZoom;
+              cutoutState.panX = mid.x - imgX * nextZoom;
+              cutoutState.panY = mid.y - imgY * nextZoom;
+              applyViewportTransform();
+              renderEditor();
+            }
+            pinchPrevDist = dist;
+            pinchPrevMid = mid;
+            return;
+          }
+        }
+
+        const pt = getCanvasPoint(e);
+        cutoutState.pointerPos = pt;
+
+        // 浮動圖層拖曳
+        const fl = cutoutState.floatingLayer;
+        if (fl && fl.dragging) {
+          if (Math.hypot(e.clientX - (fl.startClientX || 0), e.clientY - (fl.startClientY || 0)) > 6) {
+            cancelLongPress();
+          }
+          fl.cx = fl.origCx + (pt.x - fl.dragStartX);
+          fl.cy = fl.origCy + (pt.y - fl.dragStartY);
+          renderEditor();
+          return;
+        }
+
+        // 貝茲套索拖曳控制柄
+        if (lassoDraft && lassoDraft.pointerId === e.pointerId) {
+          const moveDist = Math.hypot(e.clientX - lassoDraft.startClientX, e.clientY - lassoDraft.startClientY);
+          if (moveDist > 6) {
+            cancelLongPress();
+            if (lassoDraft.isWandTap) {
+              lassoDraft = null;
+              return;
+            }
+            if (!lassoDraft.nodeAdded) {
+              lassoDraft.activeIdx = addOrCloseLassoNode(lassoDraft.startPt);
+              lassoDraft.nodeAdded = true;
+            }
+          }
+          if (lassoDraft.nodeAdded && lassoDraft.activeIdx >= 0 && cutoutState.lassoPoints[lassoDraft.activeIdx]) {
+            const node = cutoutState.lassoPoints[lassoDraft.activeIdx];
+            const dx = pt.x - node.x;
+            const dy = pt.y - node.y;
+            node.outX = node.x + dx;
+            node.outY = node.y + dy;
+            node.inX = node.x - dx;
+            node.inY = node.y - dy;
+            renderEditor();
+          }
+          return;
+        }
+
+        if (spacePressed || cutoutState.tool === 'pan') {
+          canvas.style.cursor = 'grab';
+        } else if (fl && isPointInFloatingLayer(pt, fl)) {
+          canvas.style.cursor = 'move';
+        } else {
+          canvas.style.cursor = cutoutState.tool === 'move' ? 'grab' : 'crosshair';
+        }
+        if (cutoutState.tool === 'lasso' && !cutoutState.lassoClosed && cutoutState.lassoPoints.length > 0) {
+          renderEditor();
+        }
+      });
+
+      function handlePointerEnd(e) {
+        cancelLongPress();
+
+        if (panSession && panSession.pointerId === e.pointerId) {
+          panSession = null;
+          viewport.style.cursor = '';
+          try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+
+        if (e.pointerType === 'touch') {
+          activePointers.delete(e.pointerId);
+          if (activePointers.size < 2) {
+            pinchPrevDist = 0;
+            pinchPrevMid = null;
+          }
+          if (wasPinching) {
+            if (activePointers.size === 0) wasPinching = false;
+            lassoDraft = null;
+            return;
+          }
+        }
+
+        const fl = cutoutState.floatingLayer;
+        if (fl && fl.dragging) {
+          fl.dragging = false;
+          canvas.style.cursor = 'move';
+          try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+          return;
+        }
+
+        if (lassoDraft && lassoDraft.pointerId === e.pointerId) {
+          if (lassoDraft.isWandTap) {
+            magicWandRemoveBg(lassoDraft.startPt.x, lassoDraft.startPt.y, parseInt(tolRange.value, 10) || 28);
+          } else if (!lassoDraft.nodeAdded) {
+            addOrCloseLassoNode(lassoDraft.startPt);
+            renderEditor();
+          }
+          lassoDraft = null;
+          try { viewport.releasePointerCapture(e.pointerId); } catch (_) {}
+        }
+      }
+
+      viewport.addEventListener('pointerup', handlePointerEnd);
+      viewport.addEventListener('pointercancel', handlePointerEnd);
+
+      viewport.addEventListener('dblclick', (e) => {
+        if (e.target.closest('button')) return;
+        if (cutoutState.tool === 'lasso' && cutoutState.lassoPoints.length >= 3) {
+          cutoutState.lassoClosed = true;
+          renderEditor();
+        }
+      });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (contextMenu && !contextMenu.classList.contains('hidden') && !contextMenu.contains(e.target)) {
+          hideContextMenu();
+        }
+      });
+
+      // 快捷選單事件
+      ctxCutBtn?.addEventListener('click', () => { hideContextMenu(); performCutAction(); });
+      ctxPasteBtn?.addEventListener('click', () => { hideContextMenu(); performPasteAction(cutoutState.contextCanvasPos); });
+      ctxRotCCWBtn?.addEventListener('click', () => { hideContextMenu(); applyTransformAction('rotCCW'); });
+      ctxRotCWBtn?.addEventListener('click', () => { hideContextMenu(); applyTransformAction('rotCW'); });
+      ctxFlipHBtn?.addEventListener('click', () => { hideContextMenu(); applyTransformAction('flipH'); });
+      ctxFlipVBtn?.addEventListener('click', () => { hideContextMenu(); applyTransformAction('flipV'); });
+      resetViewBtn?.addEventListener('click', () => fitCanvasToViewport());
+
+      // 攔截系統返回鍵（如 Android 外接滑鼠右鍵觸發返回），避免直接退出頁面
+      window.addEventListener('popstate', () => {
+        if (isClosingProgrammatically) {
+          isClosingProgrammatically = false;
+          return;
+        }
+        if (!modal.classList.contains('hidden')) {
+          historyGuardActive = false;
+          activateBackGuard();
+          showToast('已攔截返回動作，避免離開編輯器（請點右上角「關閉」離開）', 'info');
+        }
+      });
+
+      openBtn?.addEventListener('click', () => {
+        ensureSourceCanvas();
+        modal.classList.remove('hidden');
+        activateBackGuard();
+        requestAnimationFrame(() => fitCanvasToViewport());
+      });
+      closeBtn?.addEventListener('click', () => {
+        hideContextMenu();
+        modal.classList.add('hidden');
+        releaseBackGuard();
+      });
+      applyBtn?.addEventListener('click', () => {
+        hideContextMenu();
+        if (cutoutState.floatingLayer) {
+          commitFloatingLayer(true);
+        }
+        cutoutState.wholeRotateBase = null;
+        cutoutState.hasEdited = true;
+        cutoutState.isApplyingPreview = true;
+        els.sourceImgPreview.src = cutoutState.editorCanvas.toDataURL('image/png');
+        modal.classList.add('hidden');
+        releaseBackGuard();
+        showToast('已套用去背與編輯結果，轉檔將保留透明通道', 'success');
+      });
+
+      toolLassoBtn?.addEventListener('click', () => setTool('lasso'));
+      toolWandBtn?.addEventListener('click', () => setTool('wand'));
+      toolMoveBtn?.addEventListener('click', () => setTool('move'));
+      toolPanBtn?.addEventListener('click', () => setTool('pan'));
+      tolRange?.addEventListener('input', () => { tolVal.textContent = tolRange.value; });
+
+      rotRange?.addEventListener('input', () => {
+        if (!cutoutState.editorCanvas) return;
+        const deg = parseInt(rotRange.value, 10) || 0;
+        rotVal.textContent = `${deg}°`;
+
+        if (!cutoutState.floatingLayer && cutoutState.lassoClosed && cutoutState.lassoPoints.length >= 3) {
+          liftSelectionToFloatingLayer();
+        }
+
+        if (cutoutState.floatingLayer) {
+          cutoutState.floatingLayer.angle = deg;
+          renderEditor();
+          return;
+        }
+
+        if (!cutoutState.wholeRotateBase) {
+          pushUndo();
+          const base = document.createElement('canvas');
+          base.width = cutoutState.editorCanvas.width;
+          base.height = cutoutState.editorCanvas.height;
+          base.getContext('2d').drawImage(cutoutState.editorCanvas, 0, 0);
+          cutoutState.wholeRotateBase = base;
+        }
+
+        const base = cutoutState.wholeRotateBase;
+        const rad = (deg * Math.PI) / 180;
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const newW = Math.max(1, Math.round(base.width * cos + base.height * sin));
+        const newH = Math.max(1, Math.round(base.width * sin + base.height * cos));
+
+        const out = document.createElement('canvas');
+        out.width = newW;
+        out.height = newH;
+        const octx = out.getContext('2d', { willReadFrequently: true });
+        octx.save();
+        octx.translate(newW / 2, newH / 2);
+        octx.rotate(rad);
+        octx.drawImage(base, -base.width / 2, -base.height / 2);
+        octx.restore();
+        octx.setTransform(1, 0, 0, 1, 0, 0);
+
+        cutoutState.editorCanvas = out;
+        cutoutState.editorCtx = octx;
+        cutoutState.hasEdited = true;
+        renderEditor();
+      });
+
+      cutBtn?.addEventListener('click', () => {
+        if (!cutoutState.lassoClosed || cutoutState.lassoPoints.length < 3) return;
+        cutoutState.wholeRotateBase = null;
+        setRotateSliderUI(0);
+        pushUndo();
+        clearPolygonSelectionOnCanvas();
+        cutoutState.lassoPoints = [];
+        cutoutState.lassoClosed = false;
+        cutoutState.hasEdited = true;
+        renderEditor();
+        showToast('已將套索選取區域挖空為透明', 'success');
+      });
+
+      copyBtn?.addEventListener('click', () => {
+        if (!cutoutState.lassoClosed || cutoutState.lassoPoints.length < 3) return;
+        const extracted = extractPolygonSelection();
+        cutoutState.clipboardCanvas = extracted.canvas;
+        cutoutState.clipboardCenter = { cx: extracted.cx, cy: extracted.cy };
+        syncButtons();
+        showToast('已複製套索選取區域', 'success');
+      });
+
+      pasteBtn?.addEventListener('click', () => performPasteAction(null));
+      commitBtn?.addEventListener('click', () => commitFloatingLayer(false));
+
+      flipHBtn?.addEventListener('click', () => applyTransformAction('flipH'));
+      flipVBtn?.addEventListener('click', () => applyTransformAction('flipV'));
+      rotCCWBtn?.addEventListener('click', () => applyTransformAction('rotCCW'));
+      rotCWBtn?.addEventListener('click', () => applyTransformAction('rotCW'));
+
+      undoBtn?.addEventListener('click', () => {
+        const prev = cutoutState.undoStack.pop();
+        if (!prev) return;
+        cutoutState.editorCanvas = prev;
+        cutoutState.editorCtx = prev.getContext('2d', { willReadFrequently: true });
+        cutoutState.editorCtx.setTransform(1, 0, 0, 1, 0, 0);
+        cutoutState.floatingLayer = null;
+        cutoutState.wholeRotateBase = null;
+        setRotateSliderUI(0);
+        renderEditor();
+      });
+
+      resetBtn?.addEventListener('click', () => {
+        cutoutState.editorCanvas = null;
+        cutoutState.undoStack = [];
+        cutoutState.floatingLayer = null;
+        cutoutState.wholeRotateBase = null;
+        cutoutState.lassoPoints = [];
+        cutoutState.lassoClosed = false;
+        cutoutState.hasEdited = false;
+        setRotateSliderUI(0);
+        cutoutState.isApplyingPreview = true;
+        els.sourceImgPreview.src = state.sourceUrl;
+        ensureSourceCanvas();
+        fitCanvasToViewport();
+        showToast('已重設為原始圖片', 'info');
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (modal.classList.contains('hidden')) return;
+        const activeTag = document.activeElement?.tagName;
+        if (e.code === 'Space' && activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
+          e.preventDefault();
+          spacePressed = true;
+          canvas.style.cursor = 'grab';
+          return;
+        }
+        if (e.key === 'Enter') {
+          if (cutoutState.floatingLayer) {
+            commitFloatingLayer(false);
+          } else if (cutoutState.tool === 'lasso' && cutoutState.lassoPoints.length >= 3) {
+            cutoutState.lassoClosed = true;
+            renderEditor();
+          }
+        } else if (e.key === 'Escape') {
+          hideContextMenu();
+          cutoutState.lassoPoints = [];
+          cutoutState.lassoClosed = false;
+          renderEditor();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') {
+          spacePressed = false;
+          if (!modal.classList.contains('hidden')) {
+            canvas.style.cursor = (cutoutState.tool === 'move' || cutoutState.tool === 'pan') ? 'grab' : 'crosshair';
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
