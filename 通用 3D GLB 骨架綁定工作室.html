@@ -233,9 +233,9 @@
           <span>就緒 — 可拖放 .glb 檔案至畫面，或點擊「載入測試模型」開始體驗。</span>
         </div>
         <div class="hidden lg:flex items-center gap-3 shrink-0 text-slate-500">
-          <span>左鍵: 旋轉/選取關節</span>
-          <span>右鍵: 平移</span>
-          <span>滾輪: 縮放</span>
+          <span>W/E/R: 移動/旋轉/縮放</span>
+          <span>Shift+點選: 多選關節</span>
+          <span>G: 整副骨架</span>
         </div>
       </div>
     </main>
@@ -247,14 +247,38 @@
       <div class="p-3.5 border-b border-slate-800 space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">關節屬性與編輯</h2>
-          <label class="flex items-center gap-1.5 text-[11px] text-cyan-300 cursor-pointer">
-            <input id="chk-symmetry-x" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
-            X 軸對稱拖曳
-          </label>
+          <span id="multi-select-badge" class="hidden text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">已多選 0 節</span>
+        </div>
+
+        <!-- Edit Transform Tool & Scope Controls -->
+        <div class="space-y-2 p-2 rounded-lg bg-slate-950/70 border border-slate-800">
+          <div class="grid grid-cols-3 gap-1 text-[11px]">
+            <button data-edit-tool="translate" class="edit-tool-btn py-1 rounded-md font-medium bg-cyan-600 text-white transition">移動 (W)</button>
+            <button data-edit-tool="rotate" class="edit-tool-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 transition">旋轉 (E)</button>
+            <button data-edit-tool="scale" class="edit-tool-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 transition">縮放 (R)</button>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+            <button id="btn-whole-rig" class="py-1.5 px-2 rounded-md font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+              整副骨架調整 (G)
+            </button>
+            <button id="btn-autofit-rig" class="py-1.5 px-2 rounded-md font-medium bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 transition">
+              自動貼合模型
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-0.5 text-[11px]">
+            <label class="flex items-center gap-1.5 text-emerald-300 cursor-pointer" title="移動時連帶移動所有子骨架（旋轉一律連帶子骨架）">
+              <input id="chk-move-children" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-0" />
+              連帶子骨架
+            </label>
+            <label class="flex items-center gap-1.5 text-cyan-300 cursor-pointer">
+              <input id="chk-symmetry-x" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
+              X 軸對稱
+            </label>
+          </div>
         </div>
 
         <div id="joint-props-empty" class="text-xs text-slate-500 py-2 text-center bg-slate-950/50 rounded-lg border border-slate-800/60">
-          請在 3D 畫面或左側階層樹點選任一關節
+          請在 3D 畫面或左側階層樹點選任一關節 (Shift 可多選)
         </div>
 
         <div id="joint-props-panel" class="hidden space-y-2.5">
@@ -335,6 +359,19 @@
       <div class="p-3.5 space-y-3">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">動作測試與匯出</h2>
 
+        <!-- FK / IK Switcher -->
+        <div class="space-y-2 p-2 rounded-lg bg-slate-950/70 border border-slate-800">
+          <div class="grid grid-cols-2 gap-1 text-[11px]">
+            <button id="btn-pose-fk" disabled class="py-1 rounded-md font-medium bg-indigo-600 text-white disabled:opacity-40 transition">FK 單節旋轉</button>
+            <button id="btn-pose-ik" disabled class="py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 disabled:opacity-40 transition">IK 末端拉動</button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="text-slate-400 shrink-0">IK 鏈長</span>
+            <input id="slider-ik-chain" type="range" min="2" max="8" step="1" value="4" disabled class="flex-1 h-1.5 bg-slate-800 rounded-lg cursor-pointer disabled:opacity-40" />
+            <span id="val-ik-chain" class="w-8 text-right font-mono text-cyan-400">4 節</span>
+          </div>
+        </div>
+
         <div class="space-y-2">
           <button id="btn-reset-pose" disabled class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium transition">
             重置姿勢 (Reset Pose)
@@ -390,6 +427,12 @@
       // Rig data
       rigNodes: [], // { id, name, parentId, pos: THREE.Vector3, weightScale: number, collapsed: boolean, jointMesh: THREE.Mesh, boneMesh: THREE.Mesh|null }
       selectedNodeId: null,
+      selectedNodeIds: new Set(),
+      editTool: 'translate', // 'translate' | 'rotate' | 'scale'
+      moveWithChildren: true,
+      wholeRigMode: false,
+      poseTool: 'fk', // 'fk' | 'ik'
+      ikChainLength: 4,
       nextId: 1,
 
       // Bound runtime objects
@@ -446,8 +489,36 @@
     const tcHelper = typeof transformControls.getHelper === 'function' ? transformControls.getHelper() : transformControls;
     scene.add(tcHelper);
 
+    // Proxy objects for Edit Mode (hierarchy/multi-select/whole-rig) and Pose Mode IK
+    const editProxy = new THREE.Object3D();
+    editProxy.name = 'EditTransformProxy';
+    scene.add(editProxy);
+
+    const ikTargetProxy = new THREE.Object3D();
+    ikTargetProxy.name = 'IKTargetProxy';
+    scene.add(ikTargetProxy);
+
+    let dragSnapshot = null;
+
     transformControls.addEventListener('dragging-changed', (event) => {
       orbitControls.enabled = !event.value;
+
+      if (state.mode === 'edit') {
+        if (event.value) {
+          beginEditDragSnapshot();
+        } else {
+          dragSnapshot = null;
+          syncEditProxyTransform();
+        }
+      } else if (state.mode === 'pose' && state.poseTool === 'ik' && !event.value) {
+        if (state.isBound && state.selectedNodeId !== null) {
+          const bone = state.boneMap.get(state.selectedNodeId);
+          if (bone) {
+            skinnedRootGroup.updateMatrixWorld(true);
+            bone.getWorldPosition(ikTargetProxy.position);
+          }
+        }
+      }
     });
 
     // Groups
@@ -783,7 +854,10 @@
       }
       state.rigNodes = [];
       state.selectedNodeId = null;
+      state.selectedNodeIds.clear();
+      state.wholeRigMode = false;
       state.nextId = 1;
+      updateWholeRigButtonUI();
     }
 
     function createRigNode(name, parentId, pos, weightScale = 1.0) {
@@ -822,12 +896,147 @@
     const _dirVec = new THREE.Vector3();
     const _quat = new THREE.Quaternion();
 
+    function collectDescendantIds(rootIds) {
+      const result = new Set(rootIds);
+      const queue = [...rootIds];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        for (const n of state.rigNodes) {
+          if (n.parentId === curr && !result.has(n.id)) {
+            result.add(n.id);
+            queue.push(n.id);
+          }
+        }
+      }
+      return result;
+    }
+
+    function computeEditPivot() {
+      const pivot = new THREE.Vector3();
+      if (state.wholeRigMode) {
+        if (state.rigNodes.length === 0) return pivot;
+        const box = new THREE.Box3();
+        state.rigNodes.forEach((n) => box.expandByPoint(n.pos));
+        return box.getCenter(pivot);
+      }
+      if (state.selectedNodeIds.size === 1) {
+        const n = state.rigNodes.find((x) => x.id === state.selectedNodeId);
+        return n ? pivot.copy(n.pos) : pivot;
+      }
+      if (state.selectedNodeIds.size > 1) {
+        let count = 0;
+        for (const n of state.rigNodes) {
+          if (state.selectedNodeIds.has(n.id)) {
+            pivot.add(n.pos);
+            count++;
+          }
+        }
+        if (count > 0) pivot.divideScalar(count);
+      }
+      return pivot;
+    }
+
+    function syncEditProxyTransform() {
+      if (state.mode !== 'edit') return;
+      if (!state.wholeRigMode && state.selectedNodeIds.size === 0) {
+        transformControls.detach();
+        return;
+      }
+      if (state.rigNodes.length === 0) {
+        transformControls.detach();
+        return;
+      }
+      const pivot = computeEditPivot();
+      editProxy.position.copy(pivot);
+      editProxy.quaternion.identity();
+      editProxy.scale.set(1, 1, 1);
+      transformControls.setMode(state.editTool);
+      transformControls.attach(editProxy);
+    }
+
+    function beginEditDragSnapshot() {
+      const nodeStartPositions = new Map();
+      for (const n of state.rigNodes) {
+        nodeStartPositions.set(n.id, n.pos.clone());
+      }
+
+      let affectedIds;
+      if (state.wholeRigMode) {
+        affectedIds = new Set(state.rigNodes.map((n) => n.id));
+      } else {
+        const includeChildren = state.moveWithChildren || state.editTool === 'rotate' || state.editTool === 'scale';
+        affectedIds = includeChildren ? collectDescendantIds(state.selectedNodeIds) : new Set(state.selectedNodeIds);
+      }
+
+      const symMap = new Map();
+      if (state.symmetryX && !state.wholeRigMode) {
+        for (const id of affectedIds) {
+          const node = state.rigNodes.find((n) => n.id === id);
+          if (!node) continue;
+          const symName = getSymmetricName(node.name);
+          if (!symName) continue;
+          const symNode = state.rigNodes.find((n) => n.name === symName);
+          if (symNode && !affectedIds.has(symNode.id)) {
+            symMap.set(id, symNode.id);
+          }
+        }
+      }
+
+      dragSnapshot = {
+        pivotStart: editProxy.position.clone(),
+        affectedIds,
+        nodeStartPositions,
+        symMap,
+      };
+    }
+
+    function autoFitRigToModel() {
+      if (state.rigNodes.length === 0) {
+        showToast('請先建立或套用骨架模板', 'warn');
+        return;
+      }
+      if (state.mode !== 'edit') setMode('edit');
+      if (state.isBound) clearSkinnedModel();
+
+      const rigBox = new THREE.Box3();
+      state.rigNodes.forEach((n) => rigBox.expandByPoint(n.pos));
+      const rigSize = rigBox.getSize(new THREE.Vector3());
+      const rigCenter = rigBox.getCenter(new THREE.Vector3());
+
+      const modelBox = state.modelBBox;
+      const modelSize = modelBox.getSize(new THREE.Vector3());
+      const modelCenter = modelBox.getCenter(new THREE.Vector3());
+
+      let scale = 1.0;
+      if (rigSize.y > 0.05) {
+        scale = (modelSize.y * 0.92) / rigSize.y;
+      } else {
+        const maxRig = Math.max(rigSize.x, rigSize.z, 0.1);
+        const maxModel = Math.max(modelSize.x, modelSize.z, 0.5);
+        scale = (maxModel * 0.85) / maxRig;
+      }
+
+      const targetMinY = modelBox.min.y + modelSize.y * 0.03;
+      for (const n of state.rigNodes) {
+        n.pos.set(
+          modelCenter.x + (n.pos.x - rigCenter.x) * scale,
+          targetMinY + (n.pos.y - rigBox.min.y) * scale,
+          modelCenter.z + (n.pos.z - rigCenter.z) * scale
+        );
+      }
+
+      updateRigVisuals();
+      syncEditProxyTransform();
+      updateJointPropsUI();
+      showToast('已將整副骨架自動縮放並對齊模型輪廓', 'success');
+    }
+
     function updateRigVisuals() {
       const s = getJointVisualScale();
       const nodeMap = new Map(state.rigNodes.map((n) => [n.id, n]));
 
       for (const node of state.rigNodes) {
-        const isSel = node.id === state.selectedNodeId;
+        const isSel = state.wholeRigMode || state.selectedNodeIds.has(node.id);
         node.jointMesh.position.copy(node.pos);
         node.jointMesh.scale.setScalar(isSel ? s * 1.35 : s);
         node.jointMesh.material = isSel ? matJointSelected : (node.parentId === null ? matJointRoot : matJointDefault);
@@ -853,20 +1062,45 @@
       }
     }
 
-    function selectNode(nodeId) {
-      state.selectedNodeId = nodeId;
-      const node = state.rigNodes.find((n) => n.id === nodeId) || null;
+    function selectNode(nodeId, additive = false) {
+      if (nodeId === null) {
+        state.selectedNodeId = null;
+        state.selectedNodeIds.clear();
+      } else if (additive && state.mode === 'edit') {
+        if (state.selectedNodeIds.has(nodeId) && state.selectedNodeIds.size > 1) {
+          state.selectedNodeIds.delete(nodeId);
+          state.selectedNodeId = Array.from(state.selectedNodeIds).pop();
+        } else {
+          state.selectedNodeIds.add(nodeId);
+          state.selectedNodeId = nodeId;
+        }
+      } else {
+        state.selectedNodeIds.clear();
+        state.selectedNodeIds.add(nodeId);
+        state.selectedNodeId = nodeId;
+      }
 
-      if (!node) {
-        transformControls.detach();
-      } else if (state.mode === 'edit') {
-        transformControls.setMode('translate');
-        transformControls.attach(node.jointMesh);
+      const node = state.rigNodes.find((n) => n.id === state.selectedNodeId) || null;
+
+      if (state.mode === 'edit') {
+        syncEditProxyTransform();
       } else if (state.mode === 'pose' && state.isBound) {
-        const bone = state.boneMap.get(node.id);
-        if (bone) {
-          transformControls.setMode('rotate');
-          transformControls.attach(bone);
+        if (!node) {
+          transformControls.detach();
+        } else {
+          const bone = state.boneMap.get(node.id);
+          if (bone) {
+            if (state.poseTool === 'ik') {
+              skinnedRootGroup.updateMatrixWorld(true);
+              bone.getWorldPosition(ikTargetProxy.position);
+              ikTargetProxy.quaternion.identity();
+              transformControls.setMode('translate');
+              transformControls.attach(ikTargetProxy);
+            } else {
+              transformControls.setMode('rotate');
+              transformControls.attach(bone);
+            }
+          }
         }
       }
 
@@ -890,26 +1124,97 @@
       return null;
     }
 
-    // TransformControls Change Handler
-    transformControls.addEventListener('objectChange', () => {
-      if (state.mode === 'edit' && state.selectedNodeId !== null) {
-        const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
-        if (!node) return;
-        node.pos.copy(node.jointMesh.position);
+    // CCD IK Solver for Pose Mode
+    const _ikBonePos = new THREE.Vector3();
+    const _ikEffPos = new THREE.Vector3();
+    const _ikToEff = new THREE.Vector3();
+    const _ikToTgt = new THREE.Vector3();
+    const _ikDeltaQ = new THREE.Quaternion();
+    const _ikParentQ = new THREE.Quaternion();
+    const _ikBoneQ = new THREE.Quaternion();
 
-        // X-axis symmetry dragging
-        if (state.symmetryX) {
-          const symName = getSymmetricName(node.name);
-          if (symName) {
-            const symNode = state.rigNodes.find((n) => n.name === symName);
+    function solveCCDIK(effectorBone, targetWorldPos, chainLength) {
+      const chain = [];
+      let curr = effectorBone.parent;
+      while (curr && curr.isBone && chain.length < chainLength) {
+        chain.push(curr);
+        curr = curr.parent;
+      }
+      if (chain.length === 0) {
+        effectorBone.position.copy(targetWorldPos);
+        return;
+      }
+
+      const iterations = 12;
+      for (let iter = 0; iter < iterations; iter++) {
+        skinnedRootGroup.updateMatrixWorld(true);
+        effectorBone.getWorldPosition(_ikEffPos);
+        if (_ikEffPos.distanceToSquared(targetWorldPos) < 1e-6) break;
+
+        for (let i = 0; i < chain.length; i++) {
+          const bone = chain[i];
+          bone.getWorldPosition(_ikBonePos);
+          effectorBone.getWorldPosition(_ikEffPos);
+
+          _ikToEff.subVectors(_ikEffPos, _ikBonePos);
+          _ikToTgt.subVectors(targetWorldPos, _ikBonePos);
+          if (_ikToEff.lengthSq() < 1e-8 || _ikToTgt.lengthSq() < 1e-8) continue;
+
+          _ikToEff.normalize();
+          _ikToTgt.normalize();
+          _ikDeltaQ.setFromUnitVectors(_ikToEff, _ikToTgt);
+
+          bone.getWorldQuaternion(_ikBoneQ);
+          bone.parent.getWorldQuaternion(_ikParentQ);
+          _ikBoneQ.premultiply(_ikDeltaQ);
+          _ikParentQ.invert();
+          bone.quaternion.copy(_ikParentQ).multiply(_ikBoneQ);
+          bone.updateMatrixWorld(true);
+        }
+      }
+    }
+
+    // TransformControls Change Handler
+    const _deltaPos = new THREE.Vector3();
+    const _relPos = new THREE.Vector3();
+    const _newPos = new THREE.Vector3();
+
+    transformControls.addEventListener('objectChange', () => {
+      if (state.mode === 'edit' && dragSnapshot) {
+        _deltaPos.subVectors(editProxy.position, dragSnapshot.pivotStart);
+        const deltaQuat = editProxy.quaternion;
+        const deltaScale = editProxy.scale;
+        const nodeById = new Map(state.rigNodes.map((n) => [n.id, n]));
+
+        for (const id of dragSnapshot.affectedIds) {
+          const node = nodeById.get(id);
+          const origPos = dragSnapshot.nodeStartPositions.get(id);
+          if (!node || !origPos) continue;
+
+          _relPos.subVectors(origPos, dragSnapshot.pivotStart);
+          _relPos.multiply(deltaScale);
+          _relPos.applyQuaternion(deltaQuat);
+          _newPos.copy(dragSnapshot.pivotStart).add(_relPos).add(_deltaPos);
+          node.pos.copy(_newPos);
+
+          if (dragSnapshot.symMap.has(id)) {
+            const symNode = nodeById.get(dragSnapshot.symMap.get(id));
             if (symNode) {
-              symNode.pos.set(-node.pos.x, node.pos.y, node.pos.z);
-              symNode.jointMesh.position.copy(symNode.pos);
+              symNode.pos.set(-_newPos.x, _newPos.y, _newPos.z);
             }
           }
         }
+
         updateRigVisuals();
-        updateJointPosReadout(node);
+        const primaryNode = nodeById.get(state.selectedNodeId);
+        if (primaryNode) updateJointPosReadout(primaryNode);
+      } else if (state.mode === 'pose' && state.poseTool === 'ik' && state.isBound && state.selectedNodeId !== null) {
+        const bone = state.boneMap.get(state.selectedNodeId);
+        if (bone) {
+          state.activeAnim = null;
+          solveCCDIK(bone, ikTargetProxy.position, state.ikChainLength);
+          syncVisualsFromBones();
+        }
       }
     });
 
@@ -1402,6 +1707,10 @@
         bone.rotation.set(0, 0, 0);
       }
       syncVisualsFromBones();
+      if (state.mode === 'pose' && state.poseTool === 'ik' && state.selectedNodeId !== null) {
+        const bone = state.boneMap.get(state.selectedNodeId);
+        if (bone) bone.getWorldPosition(ikTargetProxy.position);
+      }
       setStatus('已重置骨架至初始 Bind Pose');
     }
 
@@ -1553,7 +1862,7 @@
         for (const node of list) {
           const kids = childrenMap.get(node.id) || [];
           const hasKids = kids.length > 0;
-          const isSel = node.id === state.selectedNodeId;
+          const isSel = state.selectedNodeIds.has(node.id);
 
           const row = document.createElement('div');
           row.className = `flex items-center gap-1 px-1.5 py-1 rounded-md cursor-pointer transition ${
@@ -1582,7 +1891,10 @@
           row.appendChild(toggleBtn);
           row.appendChild(dot);
           row.appendChild(label);
-          row.addEventListener('click', () => selectNode(node.id));
+          row.addEventListener('click', (e) => {
+            if (state.wholeRigMode) setWholeRigMode(false);
+            selectNode(node.id, e.shiftKey);
+          });
           container.appendChild(row);
 
           if (hasKids && !node.collapsed) {
@@ -1600,10 +1912,73 @@
       document.getElementById('pos-z').textContent = node.pos.z.toFixed(2);
     }
 
+    function updateWholeRigButtonUI() {
+      const btn = document.getElementById('btn-whole-rig');
+      if (!btn) return;
+      btn.className = state.wholeRigMode
+        ? 'py-1.5 px-2 rounded-md font-medium bg-amber-600 text-white border border-amber-400 shadow transition'
+        : 'py-1.5 px-2 rounded-md font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition';
+    }
+
+    function setEditTool(tool) {
+      state.editTool = tool;
+      document.querySelectorAll('.edit-tool-btn').forEach((btn) => {
+        const active = btn.dataset.editTool === tool;
+        btn.className = active
+          ? 'edit-tool-btn py-1 rounded-md font-medium bg-cyan-600 text-white transition'
+          : 'edit-tool-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 transition';
+      });
+      if (state.mode === 'edit') {
+        syncEditProxyTransform();
+      }
+    }
+
+    function setWholeRigMode(enabled) {
+      if (enabled && state.mode !== 'edit') setMode('edit');
+      state.wholeRigMode = enabled;
+      updateWholeRigButtonUI();
+      updateRigVisuals();
+      syncEditProxyTransform();
+      if (enabled) {
+        setStatus('整副骨架模式：可用 W/E/R 整體移動、旋轉或縮放整套骨架');
+      }
+    }
+
+    function setPoseTool(tool) {
+      state.poseTool = tool;
+      const btnFk = document.getElementById('btn-pose-fk');
+      const btnIk = document.getElementById('btn-pose-ik');
+      btnFk.className = tool === 'fk'
+        ? 'py-1 rounded-md font-medium bg-indigo-600 text-white disabled:opacity-40 transition'
+        : 'py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 disabled:opacity-40 transition';
+      btnIk.className = tool === 'ik'
+        ? 'py-1 rounded-md font-medium bg-cyan-600 text-white disabled:opacity-40 transition'
+        : 'py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 bg-slate-900 disabled:opacity-40 transition';
+
+      if (state.isBound) {
+        if (state.mode !== 'pose') setMode('pose');
+        else selectNode(state.selectedNodeId);
+        setStatus(tool === 'ik' ? 'IK 拉動模式：拖曳手腕或魚尾末端關節即可帶動整段自然彎曲' : 'FK 旋轉模式：旋轉單一關節測試權重變形');
+      }
+    }
+
     function updateJointPropsUI() {
       const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
       const emptyEl = document.getElementById('joint-props-empty');
       const panelEl = document.getElementById('joint-props-panel');
+      const multiBadge = document.getElementById('multi-select-badge');
+
+      if (multiBadge) {
+        if (state.wholeRigMode) {
+          multiBadge.textContent = '整副骨架模式';
+          multiBadge.classList.remove('hidden');
+        } else if (state.selectedNodeIds.size > 1) {
+          multiBadge.textContent = `已多選 ${state.selectedNodeIds.size} 節`;
+          multiBadge.classList.remove('hidden');
+        } else {
+          multiBadge.classList.add('hidden');
+        }
+      }
 
       if (!node) {
         emptyEl.classList.remove('hidden');
@@ -1627,6 +2002,9 @@
       const btnIdle = document.getElementById('btn-anim-idle');
       const btnExport = document.getElementById('btn-export-glb');
       const btnExportTop = document.getElementById('btn-export-glb-top');
+      const btnPoseFk = document.getElementById('btn-pose-fk');
+      const btnPoseIk = document.getElementById('btn-pose-ik');
+      const sliderIkChain = document.getElementById('slider-ik-chain');
 
       if (state.isBound) {
         badge.textContent = '已綁定';
@@ -1645,6 +2023,9 @@
       btnIdle.disabled = !state.isBound;
       btnExport.disabled = !state.isBound;
       btnExportTop.disabled = !state.isBound;
+      btnPoseFk.disabled = !state.isBound;
+      btnPoseIk.disabled = !state.isBound;
+      sliderIkChain.disabled = !state.isBound;
     }
 
     // Raycasting for clicking joints in 3D Viewport
@@ -1671,7 +2052,10 @@
       const hits = raycaster.intersectObjects(targets, false);
       if (hits.length > 0) {
         const nodeId = hits[0].object.userData.rigNodeId;
-        if (nodeId !== undefined) selectNode(nodeId);
+        if (nodeId !== undefined) {
+          if (state.wholeRigMode) setWholeRigMode(false);
+          selectNode(nodeId, e.shiftKey);
+        }
       }
     });
 
@@ -1789,6 +2173,26 @@
     document.getElementById('chk-symmetry-x').addEventListener('change', (e) => {
       state.symmetryX = e.target.checked;
     });
+    document.getElementById('chk-move-children').addEventListener('change', (e) => {
+      state.moveWithChildren = e.target.checked;
+    });
+
+    document.querySelectorAll('.edit-tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setEditTool(btn.dataset.editTool));
+    });
+
+    document.getElementById('btn-whole-rig').addEventListener('click', () => {
+      setWholeRigMode(!state.wholeRigMode);
+    });
+
+    document.getElementById('btn-autofit-rig').addEventListener('click', autoFitRigToModel);
+
+    document.getElementById('btn-pose-fk').addEventListener('click', () => setPoseTool('fk'));
+    document.getElementById('btn-pose-ik').addEventListener('click', () => setPoseTool('ik'));
+    document.getElementById('slider-ik-chain').addEventListener('input', (e) => {
+      state.ikChainLength = parseInt(e.target.value, 10);
+      document.getElementById('val-ik-chain').textContent = `${state.ikChainLength} 節`;
+    });
 
     document.getElementById('input-joint-name').addEventListener('input', (e) => {
       const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
@@ -1863,6 +2267,10 @@
       else if (e.key === '7') setCameraPreset('top');
       else if (e.key === '0') setCameraPreset('persp');
       else if (e.key === 'f' || e.key === 'F') fitCameraToModel();
+      else if (e.key === 'w' || e.key === 'W') setEditTool('translate');
+      else if (e.key === 'e' || e.key === 'E') setEditTool('rotate');
+      else if (e.key === 'r' || e.key === 'R') setEditTool('scale');
+      else if (e.key === 'g' || e.key === 'G') setWholeRigMode(!state.wholeRigMode);
     });
 
     // Responsive Resize
