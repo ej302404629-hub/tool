@@ -1,0 +1,1908 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>通用 3D GLB 骨架綁定工作室 | Universal 3D GLB Rigger</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              925: '#0c121e',
+              950: '#070b14',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background-color: #070b14;
+      color: #e2e8f0;
+      user-select: none;
+    }
+    /* Custom thin scrollbars for workstation panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0c121e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    input[type="range"] {
+      accent-color: #06b6d4;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(10px);
+    }
+    #drop-overlay {
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    #drop-overlay.active {
+      opacity: 1;
+      pointer-events: all;
+    }
+  </style>
+
+  <!-- Three.js 0.169.0 ESM Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="flex flex-col h-screen w-screen bg-slate-950 text-slate-200 font-sans">
+
+  <!-- Top Header Bar -->
+  <header class="h-12 shrink-0 bg-slate-900/95 border-b border-slate-800 px-4 flex items-center justify-between z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m-6-6 6 6 6-6M8 8l4-4 4 4" />
+        </svg>
+      </div>
+      <div class="flex items-baseline gap-2">
+        <h1 class="text-sm font-bold tracking-wide text-slate-100">通用 3D GLB 骨架綁定工作室</h1>
+        <span class="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-400 border border-cyan-500/30">Universal 3D GLB Rigger</span>
+      </div>
+    </div>
+
+    <!-- Mode Switcher (Edit Rig vs Test Pose) -->
+    <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+      <button id="btn-mode-edit" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all bg-cyan-600 text-white shadow">
+        1. 編輯骨架 (Edit Rig)
+      </button>
+      <button id="btn-mode-pose" class="px-3 py-1 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200">
+        2. 測試動作 (Test Pose)
+      </button>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center gap-2">
+      <button id="btn-export-glb-top" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition-all flex items-center gap-1.5 shadow-md shadow-indigo-500/20" disabled>
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+        </svg>
+        <span class="hidden md:inline">匯出綁骨 GLB</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main 3-Column Workstation -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR: File, Templates, Hierarchy -->
+    <aside class="w-72 shrink-0 bg-slate-900/90 border-r border-slate-800 flex flex-col min-h-0 z-10">
+      <!-- Model Import Section -->
+      <div class="p-3 border-b border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">模型匯入與顯示</h2>
+          <span id="mesh-stats" class="text-[11px] text-cyan-400 font-mono">尚未載入</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <label for="file-input-glb" class="cursor-pointer flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 text-xs font-medium transition">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            匯入 GLB/GLTF
+          </label>
+          <input id="file-input-glb" type="file" accept=".glb,.gltf" class="hidden" />
+
+          <button id="btn-load-demo" class="flex items-center justify-center gap-1.5 px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition">
+            <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            載入測試模型
+          </button>
+        </div>
+
+        <!-- Mesh Display Mode -->
+        <div class="grid grid-cols-4 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 text-[11px]">
+          <button data-display="xray" class="mesh-display-btn py-1 rounded-md font-medium bg-cyan-600 text-white transition">X-Ray</button>
+          <button data-display="solid" class="mesh-display-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition">實體</button>
+          <button data-display="wireframe" class="mesh-display-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition">線框</button>
+          <button data-display="hidden" class="mesh-display-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition">隱藏</button>
+        </div>
+
+        <!-- Opacity Slider -->
+        <div class="flex items-center gap-2 text-xs">
+          <span class="text-slate-400 shrink-0">透明度</span>
+          <input id="slider-opacity" type="range" min="0.05" max="1" step="0.05" value="0.45" class="flex-1 h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+          <span id="val-opacity" class="w-8 text-right font-mono text-slate-300">45%</span>
+        </div>
+      </div>
+
+      <!-- Rig Templates Section -->
+      <div class="p-3 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">骨架模板 (自動對齊)</h2>
+          <div class="flex gap-1">
+            <button id="btn-export-json" title="匯出骨架 JSON" class="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] px-1.5 transition">匯出JSON</button>
+            <label for="file-input-json" title="匯入骨架 JSON" class="cursor-pointer p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] px-1.5 transition">匯入JSON</label>
+            <input id="file-input-json" type="file" accept=".json" class="hidden" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <button data-template="empty" class="template-btn px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-left transition">空白 (僅 Root)</button>
+          <button data-template="mermaid" class="template-btn px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-left transition">美人魚 (5節尾)</button>
+          <button data-template="humanoid" class="template-btn px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-left transition">標準人形 (雙腿)</button>
+          <button data-template="quadruped" class="template-btn px-2 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 text-left transition">四足動物</button>
+        </div>
+      </div>
+
+      <!-- Rig Hierarchy Tree -->
+      <div class="flex-1 flex flex-col min-h-0">
+        <div class="px-3 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900/60">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">骨架階層樹 (Hierarchy)</h2>
+          <span id="bone-count-badge" class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0 節點</span>
+        </div>
+        <div id="hierarchy-tree" class="flex-1 overflow-y-auto p-2 space-y-0.5 text-xs">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER VIEWPORT -->
+    <main class="flex-1 relative flex flex-col min-w-0 bg-slate-950">
+      <!-- Top Floating Camera View Bar -->
+      <div class="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1 glass-panel px-2 py-1.5 rounded-xl border border-slate-700/70 shadow-xl">
+        <button data-cam="front" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-cyan-400 transition">前視 (1)</button>
+        <button data-cam="right" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-cyan-400 transition">右視 (3)</button>
+        <button data-cam="top" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-cyan-400 transition">頂視 (7)</button>
+        <button data-cam="persp" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 transition">透視 (0)</button>
+        <div class="w-px h-4 bg-slate-700 mx-1"></div>
+        <button id="btn-fit-cam" class="px-2 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition" title="自動聚焦模型">聚焦 (F)</button>
+      </div>
+
+      <!-- Heatmap Legend (shown only when heatmap is active) -->
+      <div id="heatmap-legend" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-10 glass-panel px-3 py-1.5 rounded-lg border border-slate-700/70 flex items-center gap-2 text-[11px]">
+        <span class="text-slate-300 font-medium">權重熱圖:</span>
+        <span class="text-blue-400">0.0</span>
+        <div class="w-28 h-2.5 rounded-full" style="background: linear-gradient(90deg, #1d4ed8 0%, #10b981 35%, #facc15 70%, #ef4444 100%);"></div>
+        <span class="text-red-400">1.0</span>
+      </div>
+
+      <!-- 3D Canvas Container -->
+      <div id="viewport-container" class="flex-1 w-full h-full relative overflow-hidden">
+        <!-- Drag & Drop Overlay -->
+        <div id="drop-overlay" class="opacity-0 absolute inset-4 rounded-2xl border-2 border-dashed border-cyan-400 bg-slate-900/80 backdrop-blur-sm z-30 flex flex-col items-center justify-center gap-2">
+          <svg class="w-12 h-12 text-cyan-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+          <p class="text-base font-semibold text-cyan-300">放開滑鼠以匯入 .glb / .gltf 模型</p>
+        </div>
+      </div>
+
+      <!-- Bottom Status & Tips Bar -->
+      <div class="h-8 shrink-0 bg-slate-900/95 border-t border-slate-800 px-3 flex items-center justify-between text-[11px] text-slate-400">
+        <div id="status-text" class="truncate flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+          <span>就緒 — 可拖放 .glb 檔案至畫面，或點擊「載入測試模型」開始體驗。</span>
+        </div>
+        <div class="hidden lg:flex items-center gap-3 shrink-0 text-slate-500">
+          <span>左鍵: 旋轉/選取關節</span>
+          <span>右鍵: 平移</span>
+          <span>滾輪: 縮放</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- RIGHT SIDEBAR: Joint Properties, Skinning, Pose Test & Export -->
+    <aside class="w-76 sm:w-80 shrink-0 bg-slate-900/90 border-l border-slate-800 flex flex-col min-h-0 overflow-y-auto z-10">
+
+      <!-- Selected Joint Properties (Edit Rig Tools) -->
+      <div class="p-3.5 border-b border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">關節屬性與編輯</h2>
+          <label class="flex items-center gap-1.5 text-[11px] text-cyan-300 cursor-pointer">
+            <input id="chk-symmetry-x" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
+            X 軸對稱拖曳
+          </label>
+        </div>
+
+        <div id="joint-props-empty" class="text-xs text-slate-500 py-2 text-center bg-slate-950/50 rounded-lg border border-slate-800/60">
+          請在 3D 畫面或左側階層樹點選任一關節
+        </div>
+
+        <div id="joint-props-panel" class="hidden space-y-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">關節名稱 (支援 _L / _R 對稱)</label>
+            <input id="input-joint-name" type="text" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-cyan-500" />
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <div class="bg-slate-950 px-2 py-1 rounded border border-slate-800">
+              <span class="text-rose-400 font-bold">X</span> <span id="pos-x" class="font-mono text-slate-300">0.00</span>
+            </div>
+            <div class="bg-slate-950 px-2 py-1 rounded border border-slate-800">
+              <span class="text-emerald-400 font-bold">Y</span> <span id="pos-y" class="font-mono text-slate-300">0.00</span>
+            </div>
+            <div class="bg-slate-950 px-2 py-1 rounded border border-slate-800">
+              <span class="text-sky-400 font-bold">Z</span> <span id="pos-z" class="font-mono text-slate-300">0.00</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] mb-1">
+              <span class="text-slate-400">權重影響倍率 (Weight Scale)</span>
+              <span id="val-weight-scale" class="font-mono text-cyan-400">1.00x</span>
+            </div>
+            <input id="slider-weight-scale" type="range" min="0.2" max="3.0" step="0.05" value="1.0" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+          </div>
+
+          <!-- Rig Edit Buttons -->
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-add-child" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-300 text-xs font-medium transition">
+              + 新增子骨架
+            </button>
+            <button id="btn-mirror-branch" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-medium transition">
+              鏡像複製 (Mirror X)
+            </button>
+          </div>
+          <button id="btn-delete-joint" class="w-full px-2.5 py-1.5 rounded-lg bg-rose-600/15 hover:bg-rose-600/25 border border-rose-500/30 text-rose-300 text-xs font-medium transition">
+            刪除此關節 (含子樹)
+          </button>
+        </div>
+      </div>
+
+      <!-- Auto-Skinning Section -->
+      <div class="p-3.5 border-b border-slate-800 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">高速自動蒙皮 (Auto-Skin)</h2>
+          <span id="skin-status-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">未綁定</span>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">平滑度 / 衰減係數 (Falloff Power)</span>
+            <span id="val-falloff" class="font-mono text-cyan-400">3.5</span>
+          </div>
+          <input id="slider-falloff" type="range" min="1.0" max="8.0" step="0.1" value="3.5" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-500 mt-0.5">
+            <span>柔和過渡</span>
+            <span>剛性分段</span>
+          </div>
+        </div>
+
+        <button id="btn-bind-skin" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-cyan-500/20 transition-all flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          計算權重並綁定 (Bind Skin)
+        </button>
+
+        <!-- Heatmap Toggle -->
+        <label class="flex items-center justify-between p-2 rounded-lg bg-slate-950/70 border border-slate-800 cursor-pointer">
+          <span class="text-xs text-slate-300">權重熱圖檢視 (Weight Heatmap)</span>
+          <input id="chk-heatmap" type="checkbox" disabled class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0 disabled:opacity-40" />
+        </label>
+      </div>
+
+      <!-- Pose Testing & Export Section -->
+      <div class="p-3.5 space-y-3">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">動作測試與匯出</h2>
+
+        <div class="space-y-2">
+          <button id="btn-reset-pose" disabled class="w-full py-1.5 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-medium transition">
+            重置姿勢 (Reset Pose)
+          </button>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-anim-wave" disabled class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-700 text-slate-200 text-xs font-medium transition">
+              波浪擺動測試
+            </button>
+            <button id="btn-anim-idle" disabled class="py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 border border-slate-700 text-slate-200 text-xs font-medium transition">
+              全身呼吸待機
+            </button>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-800">
+          <button id="btn-export-glb" disabled class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+            </svg>
+            匯出綁骨 GLB (自動回 Bind Pose)
+          </button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-11 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { TransformControls } from 'three/addons/controls/TransformControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // =========================================================================
+    // 1. GLOBAL STATE & CONFIGURATION
+    // =========================================================================
+    const state = {
+      mode: 'edit', // 'edit' | 'pose'
+      displayMode: 'xray', // 'xray' | 'solid' | 'wireframe' | 'hidden'
+      meshOpacity: 0.45,
+      symmetryX: true,
+      falloffPower: 3.5,
+      heatmapEnabled: false,
+      isBound: false,
+      activeAnim: null, // null | 'wave' | 'idle'
+      animTime: 0,
+      modelName: 'rigged_model',
+      modelBBox: new THREE.Box3(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1.8, 0.5)),
+
+      // Rig data
+      rigNodes: [], // { id, name, parentId, pos: THREE.Vector3, weightScale: number, collapsed: boolean, jointMesh: THREE.Mesh, boneMesh: THREE.Mesh|null }
+      selectedNodeId: null,
+      nextId: 1,
+
+      // Bound runtime objects
+      boneMap: new Map(), // nodeId -> THREE.Bone
+      bonesArray: [],
+      skinnedMeshes: [], // { mesh: THREE.SkinnedMesh, origMaterial: Material|Material[] }
+    };
+
+    // =========================================================================
+    // 2. THREE.JS SCENE SETUP
+    // =========================================================================
+    const viewportEl = document.getElementById('viewport-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b1120);
+
+    const camera = new THREE.PerspectiveCamera(45, viewportEl.clientWidth / viewportEl.clientHeight, 0.01, 200);
+    camera.position.set(0, 1.3, 3.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(viewportEl.clientWidth, viewportEl.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    viewportEl.appendChild(renderer.domElement);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.2);
+    scene.add(hemiLight);
+
+    const dirLight1 = new THREE.DirectionalLight(0xffffff, 1.6);
+    dirLight1.position.set(4, 8, 5);
+    scene.add(dirLight1);
+
+    const dirLight2 = new THREE.DirectionalLight(0x38bdf8, 0.6);
+    dirLight2.position.set(-5, 3, -4);
+    scene.add(dirLight2);
+
+    // Grid & Ground Reference
+    const gridHelper = new THREE.GridHelper(10, 20, 0x334155, 0x1e293b);
+    scene.add(gridHelper);
+
+    const axesHelper = new THREE.AxesHelper(0.35);
+    axesHelper.position.set(0, 0.002, 0);
+    scene.add(axesHelper);
+
+    // Controls
+    const orbitControls = new OrbitControls(camera, renderer.domElement);
+    orbitControls.enableDamping = true;
+    orbitControls.dampingFactor = 0.08;
+    orbitControls.target.set(0, 0.9, 0);
+
+    const transformControls = new TransformControls(camera, renderer.domElement);
+    transformControls.setSize(0.75);
+    const tcHelper = typeof transformControls.getHelper === 'function' ? transformControls.getHelper() : transformControls;
+    scene.add(tcHelper);
+
+    transformControls.addEventListener('dragging-changed', (event) => {
+      orbitControls.enabled = !event.value;
+    });
+
+    // Groups
+    const rawModelGroup = new THREE.Group();
+    rawModelGroup.name = 'RawModelGroup';
+    scene.add(rawModelGroup);
+
+    const skinnedRootGroup = new THREE.Group();
+    skinnedRootGroup.name = 'SkinnedRootGroup';
+    scene.add(skinnedRootGroup);
+
+    const rigVisualGroup = new THREE.Group();
+    rigVisualGroup.name = 'RigVisualGroup';
+    scene.add(rigVisualGroup);
+
+    // Shared geometries & materials for Rig Visuals (always rendered on top)
+    const jointSphereGeo = new THREE.SphereGeometry(0.028, 16, 16);
+    const boneConeGeo = new THREE.OctahedronGeometry(0.032, 0);
+    // Stretch octahedron along +Y from 0 to 1 so scaling Y aligns cleanly to segment length
+    boneConeGeo.translate(0, 0.032, 0);
+    {
+      const pos = boneConeGeo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
+        if (y > 0.06) pos.setY(i, 1.0);
+        else if (y > 0.02) pos.setY(i, 0.18);
+        else pos.setY(i, 0.0);
+      }
+      boneConeGeo.computeVertexNormals();
+    }
+
+    const matJointDefault = new THREE.MeshBasicMaterial({ color: 0x22d3ee, depthTest: false, transparent: true, opacity: 0.95 });
+    const matJointSelected = new THREE.MeshBasicMaterial({ color: 0xfacc15, depthTest: false, transparent: true, opacity: 1.0 });
+    const matJointRoot = new THREE.MeshBasicMaterial({ color: 0xf43f5e, depthTest: false, transparent: true, opacity: 0.95 });
+    const matBoneDefault = new THREE.MeshBasicMaterial({ color: 0x6366f1, wireframe: false, depthTest: false, transparent: true, opacity: 0.65 });
+    const matBoneSelected = new THREE.MeshBasicMaterial({ color: 0xf59e0b, wireframe: false, depthTest: false, transparent: true, opacity: 0.9 });
+
+    const heatmapMaterial = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.55,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+
+    // =========================================================================
+    // 3. UI HELPERS & TOAST
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800 border-cyan-500/50 text-cyan-200',
+        success: 'bg-emerald-950/90 border-emerald-500/60 text-emerald-200',
+        warn: 'bg-amber-950/90 border-amber-500/60 text-amber-200',
+        error: 'bg-rose-950/90 border-rose-500/60 text-rose-200',
+      };
+      el.className = `px-3.5 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function setStatus(text) {
+      const el = document.getElementById('status-text');
+      el.innerHTML = `<span class="w-2 h-2 rounded-full bg-cyan-400 inline-block shrink-0"></span><span class="truncate">${text}</span>`;
+    }
+
+    // =========================================================================
+    // 4. MODEL LOADING & PROCEDURAL DEMO MODEL
+    // =========================================================================
+    const gltfLoader = new GLTFLoader();
+
+    function clearCurrentModel() {
+      // Clear raw model
+      while (rawModelGroup.children.length > 0) {
+        const obj = rawModelGroup.children[0];
+        rawModelGroup.remove(obj);
+      }
+      // Clear bound skinned model
+      clearSkinnedModel();
+    }
+
+    function clearSkinnedModel() {
+      state.isBound = false;
+      state.activeAnim = null;
+      state.boneMap.clear();
+      state.bonesArray = [];
+      state.skinnedMeshes = [];
+      while (skinnedRootGroup.children.length > 0) {
+        skinnedRootGroup.remove(skinnedRootGroup.children[0]);
+      }
+      rawModelGroup.visible = true;
+      updateSkinUIState();
+      if (state.mode === 'pose') {
+        setMode('edit');
+      }
+    }
+
+    function processLoadedModel(rootObj, name = 'model') {
+      clearCurrentModel();
+      state.modelName = name.replace(/\.(glb|gltf)$/i, '');
+
+      let totalVerts = 0;
+      let totalTris = 0;
+
+      rootObj.traverse((child) => {
+        if (child.isMesh && child.geometry) {
+          // Ensure normals exist (critical for Hunyuan3D or raw scanned meshes)
+          if (!child.geometry.attributes.normal) {
+            child.geometry.computeVertexNormals();
+          }
+          const pos = child.geometry.attributes.position;
+          if (pos) totalVerts += pos.count;
+          if (child.geometry.index) {
+            totalTris += child.geometry.index.count / 3;
+          } else if (pos) {
+            totalTris += pos.count / 3;
+          }
+
+          // Backup original material settings for X-ray/Solid switching
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            if (m.userData._origTransparent === undefined) {
+              m.userData._origTransparent = m.transparent;
+              m.userData._origOpacity = m.opacity;
+              m.userData._origDepthWrite = m.depthWrite;
+              m.userData._origWireframe = m.wireframe;
+            }
+          });
+        }
+      });
+
+      rawModelGroup.add(rootObj);
+      rawModelGroup.updateMatrixWorld(true);
+
+      // Center X/Z and align bottom to Y=0
+      const box = new THREE.Box3().setFromObject(rawModelGroup);
+      if (!box.isEmpty()) {
+        const center = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        rootObj.position.x -= center.x;
+        rootObj.position.z -= center.z;
+        rootObj.position.y -= box.min.y;
+        rawModelGroup.updateMatrixWorld(true);
+
+        // Normalize huge/tiny models? Keep real scale if reasonable, or auto-fit camera
+        state.modelBBox.setFromObject(rawModelGroup);
+      }
+
+      document.getElementById('mesh-stats').textContent = `${totalVerts.toLocaleString()} 頂點 / ${Math.round(totalTris).toLocaleString()} 面`;
+      applyMeshDisplayMode();
+      fitCameraToModel();
+      setStatus(`已載入模型「${state.modelName}」(${totalVerts.toLocaleString()} 頂點)`);
+      showToast(`模型載入成功！共 ${totalVerts.toLocaleString()} 個頂點`, 'success');
+    }
+
+    function loadGLBFile(file) {
+      const url = URL.createObjectURL(file);
+      setStatus(`正在載入 ${file.name}...`);
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          URL.revokeObjectURL(url);
+          processLoadedModel(gltf.scene, file.name);
+        },
+        undefined,
+        (err) => {
+          URL.revokeObjectURL(url);
+          console.error(err);
+          showToast('模型載入失敗，請確認檔案為有效的 .glb 或 .gltf', 'error');
+          setStatus('模型載入失敗');
+        }
+      );
+    }
+
+    // Built-in Procedural Mermaid Demo Model (smooth, high-segment for instant testing)
+    function loadDemoMermaidModel() {
+      const group = new THREE.Group();
+      group.name = 'DemoMermaid';
+
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.55, metalness: 0.05 });
+      const tailMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.3, metalness: 0.25 });
+      const finMat = new THREE.MeshStandardMaterial({ color: 0x6366f1, roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide });
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 24, 20), skinMat);
+      head.position.set(0, 1.65, 0);
+      group.add(head);
+
+      // Torso (smooth cylinder)
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.55, 24, 16), skinMat);
+      torso.position.set(0, 1.24, 0);
+      group.add(torso);
+
+      // Arms
+      const armGeo = new THREE.CapsuleGeometry(0.045, 0.48, 8, 16);
+      const armL = new THREE.Mesh(armGeo, skinMat);
+      armL.rotation.z = Math.PI / 2 - 0.15;
+      armL.position.set(0.38, 1.42, 0);
+      group.add(armL);
+
+      const armR = new THREE.Mesh(armGeo, skinMat);
+      armR.rotation.z = -(Math.PI / 2 - 0.15);
+      armR.position.set(-0.38, 1.42, 0);
+      group.add(armR);
+
+      // Mermaid Tail (high-segment tapered cylinder for smooth wave deformation)
+      const tailGeo = new THREE.CylinderGeometry(0.135, 0.035, 0.92, 28, 36);
+      const tail = new THREE.Mesh(tailGeo, tailMat);
+      tail.position.set(0, 0.52, 0);
+      group.add(tail);
+
+      // Tail Fin
+      const finShape = new THREE.Shape();
+      finShape.moveTo(0, 0);
+      finShape.quadraticCurveTo(0.26, -0.05, 0.32, -0.26);
+      finShape.quadraticCurveTo(0.12, -0.18, 0, -0.14);
+      finShape.quadraticCurveTo(-0.12, -0.18, -0.32, -0.26);
+      finShape.quadraticCurveTo(-0.26, -0.05, 0, 0);
+      const finGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 });
+      finGeo.center();
+      const fin = new THREE.Mesh(finGeo, finMat);
+      fin.position.set(0, 0.08, 0);
+      group.add(fin);
+
+      processLoadedModel(group, 'demo_mermaid');
+      loadRigTemplate('mermaid');
+    }
+
+    // =========================================================================
+    // 5. MESH DISPLAY MODES & CAMERA CONTROLS
+    // =========================================================================
+    function applyMeshDisplayMode() {
+      const targetGroup = state.isBound ? skinnedRootGroup : rawModelGroup;
+      const isHidden = state.displayMode === 'hidden';
+      const isXray = state.displayMode === 'xray';
+      const isWire = state.displayMode === 'wireframe';
+
+      targetGroup.traverse((child) => {
+        if (child.isMesh) {
+          child.visible = !isHidden;
+          if (state.heatmapEnabled && state.isBound) {
+            child.material = heatmapMaterial;
+            heatmapMaterial.transparent = isXray;
+            heatmapMaterial.opacity = isXray ? state.meshOpacity : 1.0;
+            heatmapMaterial.wireframe = isWire;
+            heatmapMaterial.depthWrite = !isXray;
+            return;
+          }
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => {
+            if (!m) return;
+            if (isXray) {
+              m.transparent = true;
+              m.opacity = state.meshOpacity;
+              m.depthWrite = false;
+              m.wireframe = false;
+            } else if (isWire) {
+              m.transparent = false;
+              m.opacity = 1.0;
+              m.depthWrite = true;
+              m.wireframe = true;
+            } else {
+              m.transparent = m.userData._origTransparent ?? false;
+              m.opacity = m.userData._origOpacity ?? 1.0;
+              m.depthWrite = m.userData._origDepthWrite ?? true;
+              m.wireframe = false;
+            }
+            m.needsUpdate = true;
+          });
+        }
+      });
+    }
+
+    function fitCameraToModel() {
+      const box = state.modelBBox;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+      const dist = maxDim * 1.9;
+
+      camera.position.set(center.x, center.y + maxDim * 0.15, center.z + dist);
+      orbitControls.target.copy(center);
+      orbitControls.update();
+    }
+
+    function setCameraPreset(preset) {
+      const box = state.modelBBox;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.5);
+      const dist = maxDim * 2.0;
+
+      if (preset === 'front') {
+        camera.position.set(center.x, center.y, center.z + dist);
+      } else if (preset === 'right') {
+        camera.position.set(center.x + dist, center.y, center.z);
+      } else if (preset === 'top') {
+        camera.position.set(center.x, center.y + dist, center.z + 0.001);
+      } else {
+        camera.position.set(center.x + dist * 0.65, center.y + dist * 0.35, center.z + dist * 0.75);
+      }
+      orbitControls.target.copy(center);
+      orbitControls.update();
+
+      document.querySelectorAll('.cam-btn').forEach((btn) => {
+        const active = btn.dataset.cam === preset;
+        btn.className = active
+          ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 transition'
+          : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-cyan-400 transition';
+      });
+    }
+
+    // =========================================================================
+    // 6. RIG SYSTEM (NODES, TEMPLATES, VISUALS, SYMMETRY, HIERARCHY)
+    // =========================================================================
+    function getJointVisualScale() {
+      const size = state.modelBBox.getSize(new THREE.Vector3());
+      const h = Math.max(size.y, 0.5);
+      return h * 0.55;
+    }
+
+    function clearRig() {
+      transformControls.detach();
+      clearSkinnedModel();
+      while (rigVisualGroup.children.length > 0) {
+        rigVisualGroup.remove(rigVisualGroup.children[0]);
+      }
+      state.rigNodes = [];
+      state.selectedNodeId = null;
+      state.nextId = 1;
+    }
+
+    function createRigNode(name, parentId, pos, weightScale = 1.0) {
+      const id = state.nextId++;
+      const jointMesh = new THREE.Mesh(jointSphereGeo, parentId === null ? matJointRoot : matJointDefault);
+      jointMesh.position.copy(pos);
+      jointMesh.renderOrder = 999;
+      jointMesh.userData.rigNodeId = id;
+      const s = getJointVisualScale();
+      jointMesh.scale.setScalar(s);
+      rigVisualGroup.add(jointMesh);
+
+      let boneMesh = null;
+      if (parentId !== null) {
+        boneMesh = new THREE.Mesh(boneConeGeo, matBoneDefault);
+        boneMesh.renderOrder = 998;
+        boneMesh.userData.rigNodeId = id;
+        rigVisualGroup.add(boneMesh);
+      }
+
+      const node = {
+        id,
+        name,
+        parentId,
+        pos: pos.clone(),
+        weightScale,
+        collapsed: false,
+        jointMesh,
+        boneMesh,
+      };
+      state.rigNodes.push(node);
+      return node;
+    }
+
+    const _upVec = new THREE.Vector3(0, 1, 0);
+    const _dirVec = new THREE.Vector3();
+    const _quat = new THREE.Quaternion();
+
+    function updateRigVisuals() {
+      const s = getJointVisualScale();
+      const nodeMap = new Map(state.rigNodes.map((n) => [n.id, n]));
+
+      for (const node of state.rigNodes) {
+        const isSel = node.id === state.selectedNodeId;
+        node.jointMesh.position.copy(node.pos);
+        node.jointMesh.scale.setScalar(isSel ? s * 1.35 : s);
+        node.jointMesh.material = isSel ? matJointSelected : (node.parentId === null ? matJointRoot : matJointDefault);
+
+        if (node.boneMesh && node.parentId !== null) {
+          const parent = nodeMap.get(node.parentId);
+          if (parent) {
+            _dirVec.subVectors(node.pos, parent.pos);
+            const len = _dirVec.length();
+            if (len > 0.0001) {
+              node.boneMesh.visible = true;
+              node.boneMesh.position.copy(parent.pos);
+              _dirVec.normalize();
+              _quat.setFromUnitVectors(_upVec, _dirVec);
+              node.boneMesh.quaternion.copy(_quat);
+              node.boneMesh.scale.set(s, len, s);
+              node.boneMesh.material = isSel ? matBoneSelected : matBoneDefault;
+            } else {
+              node.boneMesh.visible = false;
+            }
+          }
+        }
+      }
+    }
+
+    function selectNode(nodeId) {
+      state.selectedNodeId = nodeId;
+      const node = state.rigNodes.find((n) => n.id === nodeId) || null;
+
+      if (!node) {
+        transformControls.detach();
+      } else if (state.mode === 'edit') {
+        transformControls.setMode('translate');
+        transformControls.attach(node.jointMesh);
+      } else if (state.mode === 'pose' && state.isBound) {
+        const bone = state.boneMap.get(node.id);
+        if (bone) {
+          transformControls.setMode('rotate');
+          transformControls.attach(bone);
+        }
+      }
+
+      updateRigVisuals();
+      renderHierarchyTree();
+      updateJointPropsUI();
+
+      if (state.heatmapEnabled && state.isBound) {
+        updateHeatmapColors();
+      }
+    }
+
+    // Symmetry Name Helper
+    function getSymmetricName(name) {
+      if (/_L\b/.test(name)) return name.replace(/_L\b/, '_R');
+      if (/_R\b/.test(name)) return name.replace(/_R\b/, '_L');
+      if (/\.L\b/.test(name)) return name.replace(/\.L\b/, '.R');
+      if (/\.R\b/.test(name)) return name.replace(/\.R\b/, '.L');
+      if (/Left/i.test(name)) return name.replace(/Left/i, 'Right');
+      if (/Right/i.test(name)) return name.replace(/Right/i, 'Left');
+      return null;
+    }
+
+    // TransformControls Change Handler
+    transformControls.addEventListener('objectChange', () => {
+      if (state.mode === 'edit' && state.selectedNodeId !== null) {
+        const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+        if (!node) return;
+        node.pos.copy(node.jointMesh.position);
+
+        // X-axis symmetry dragging
+        if (state.symmetryX) {
+          const symName = getSymmetricName(node.name);
+          if (symName) {
+            const symNode = state.rigNodes.find((n) => n.name === symName);
+            if (symNode) {
+              symNode.pos.set(-node.pos.x, node.pos.y, node.pos.z);
+              symNode.jointMesh.position.copy(symNode.pos);
+            }
+          }
+        }
+        updateRigVisuals();
+        updateJointPosReadout(node);
+      }
+    });
+
+    // Built-in Templates (Normalized to BBox [0..1] height, centered X/Z)
+    const RIG_TEMPLATES = {
+      empty: [
+        { name: 'Root', parent: null, p: [0, 0.5, 0] }
+      ],
+      mermaid: [
+        { name: 'Hips', parent: null, p: [0, 0.55, 0] },
+        { name: 'Spine', parent: 'Hips', p: [0, 0.67, 0] },
+        { name: 'Chest', parent: 'Spine', p: [0, 0.78, 0] },
+        { name: 'Neck', parent: 'Chest', p: [0, 0.85, 0] },
+        { name: 'Head', parent: 'Neck', p: [0, 0.93, 0] },
+        { name: 'Shoulder_L', parent: 'Chest', p: [0.12, 0.81, 0] },
+        { name: 'UpperArm_L', parent: 'Shoulder_L', p: [0.22, 0.80, 0] },
+        { name: 'ForeArm_L', parent: 'UpperArm_L', p: [0.36, 0.78, 0] },
+        { name: 'Hand_L', parent: 'ForeArm_L', p: [0.48, 0.76, 0] },
+        { name: 'Shoulder_R', parent: 'Chest', p: [-0.12, 0.81, 0] },
+        { name: 'UpperArm_R', parent: 'Shoulder_R', p: [-0.22, 0.80, 0] },
+        { name: 'ForeArm_R', parent: 'UpperArm_R', p: [-0.36, 0.78, 0] },
+        { name: 'Hand_R', parent: 'ForeArm_R', p: [-0.48, 0.76, 0] },
+        { name: 'Tail_1', parent: 'Hips', p: [0, 0.44, 0] },
+        { name: 'Tail_2', parent: 'Tail_1', p: [0, 0.33, 0] },
+        { name: 'Tail_3', parent: 'Tail_2', p: [0, 0.22, 0] },
+        { name: 'Tail_4', parent: 'Tail_3', p: [0, 0.12, 0] },
+        { name: 'Tail_5_Fin', parent: 'Tail_4', p: [0, 0.03, 0] },
+      ],
+      humanoid: [
+        { name: 'Hips', parent: null, p: [0, 0.52, 0] },
+        { name: 'Spine', parent: 'Hips', p: [0, 0.64, 0] },
+        { name: 'Chest', parent: 'Spine', p: [0, 0.76, 0] },
+        { name: 'Neck', parent: 'Chest', p: [0, 0.84, 0] },
+        { name: 'Head', parent: 'Neck', p: [0, 0.93, 0] },
+        { name: 'Shoulder_L', parent: 'Chest', p: [0.10, 0.80, 0] },
+        { name: 'UpperArm_L', parent: 'Shoulder_L', p: [0.20, 0.79, 0] },
+        { name: 'ForeArm_L', parent: 'UpperArm_L', p: [0.34, 0.77, 0] },
+        { name: 'Hand_L', parent: 'ForeArm_L', p: [0.46, 0.75, 0] },
+        { name: 'Shoulder_R', parent: 'Chest', p: [-0.10, 0.80, 0] },
+        { name: 'UpperArm_R', parent: 'Shoulder_R', p: [-0.20, 0.79, 0] },
+        { name: 'ForeArm_R', parent: 'UpperArm_R', p: [-0.34, 0.77, 0] },
+        { name: 'Hand_R', parent: 'ForeArm_R', p: [-0.46, 0.75, 0] },
+        { name: 'Thigh_L', parent: 'Hips', p: [0.10, 0.48, 0] },
+        { name: 'Shin_L', parent: 'Thigh_L', p: [0.10, 0.26, 0] },
+        { name: 'Foot_L', parent: 'Shin_L', p: [0.10, 0.05, 0.04] },
+        { name: 'Thigh_R', parent: 'Hips', p: [-0.10, 0.48, 0] },
+        { name: 'Shin_R', parent: 'Thigh_R', p: [-0.10, 0.26, 0] },
+        { name: 'Foot_R', parent: 'Shin_R', p: [-0.10, 0.05, 0.04] },
+      ],
+      quadruped: [
+        { name: 'Hips', parent: null, p: [0, 0.55, -0.22] },
+        { name: 'Spine', parent: 'Hips', p: [0, 0.58, 0.0] },
+        { name: 'Chest', parent: 'Spine', p: [0, 0.60, 0.22] },
+        { name: 'Neck', parent: 'Chest', p: [0, 0.72, 0.34] },
+        { name: 'Head', parent: 'Neck', p: [0, 0.80, 0.46] },
+        { name: 'Tail_1', parent: 'Hips', p: [0, 0.58, -0.36] },
+        { name: 'Tail_2', parent: 'Tail_1', p: [0, 0.55, -0.50] },
+        { name: 'FrontLeg_L', parent: 'Chest', p: [0.14, 0.42, 0.22] },
+        { name: 'FrontPaw_L', parent: 'FrontLeg_L', p: [0.14, 0.05, 0.22] },
+        { name: 'FrontLeg_R', parent: 'Chest', p: [-0.14, 0.42, 0.22] },
+        { name: 'FrontPaw_R', parent: 'FrontLeg_R', p: [-0.14, 0.05, 0.22] },
+        { name: 'BackLeg_L', parent: 'Hips', p: [0.14, 0.38, -0.22] },
+        { name: 'BackPaw_L', parent: 'BackLeg_L', p: [0.14, 0.05, -0.22] },
+        { name: 'BackLeg_R', parent: 'Hips', p: [-0.14, 0.38, -0.22] },
+        { name: 'BackPaw_R', parent: 'BackLeg_R', p: [-0.14, 0.05, -0.22] },
+      ]
+    };
+
+    function loadRigTemplate(templateKey) {
+      const tpl = RIG_TEMPLATES[templateKey];
+      if (!tpl) return;
+      clearRig();
+
+      const box = state.modelBBox;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const h = Math.max(size.y, 0.5);
+      const w = Math.max(size.x, h * 0.5);
+      const d = Math.max(size.z, h * 0.4);
+
+      const nameToId = new Map();
+      for (const item of tpl) {
+        const parentId = item.parent ? (nameToId.get(item.parent) ?? null) : null;
+        const pos = new THREE.Vector3(
+          center.x + item.p[0] * w,
+          box.min.y + item.p[1] * h,
+          center.z + item.p[2] * d
+        );
+        const node = createRigNode(item.name, parentId, pos, 1.0);
+        nameToId.set(item.name, node.id);
+      }
+
+      updateRigVisuals();
+      if (state.rigNodes.length > 0) selectNode(state.rigNodes[0].id);
+      renderHierarchyTree();
+      setStatus(`已套用骨架模板：${templateKey} (${state.rigNodes.length} 個關節)`);
+    }
+
+    // Add Child Joint
+    function addChildJoint() {
+      if (state.mode !== 'edit') setMode('edit');
+      if (state.isBound) clearSkinnedModel();
+
+      const parent = state.rigNodes.find((n) => n.id === state.selectedNodeId) || state.rigNodes[0];
+      if (!parent) {
+        const root = createRigNode('Root', null, new THREE.Vector3(0, 0.5, 0));
+        updateRigVisuals();
+        selectNode(root.id);
+        return;
+      }
+
+      const offset = Math.max(state.modelBBox.getSize(new THREE.Vector3()).y * 0.1, 0.12);
+      const newPos = parent.pos.clone().add(new THREE.Vector3(0, offset, 0));
+      const newName = `${parent.name}_Child_${state.nextId}`;
+      const child = createRigNode(newName, parent.id, newPos, 1.0);
+      parent.collapsed = false;
+      updateRigVisuals();
+      selectNode(child.id);
+      showToast(`已新增子骨架：${newName}`, 'info');
+    }
+
+    // Mirror Branch along X
+    function mirrorSelectedBranch() {
+      if (state.mode !== 'edit') setMode('edit');
+      if (state.isBound) clearSkinnedModel();
+
+      const rootNode = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+      if (!rootNode) return;
+      if (rootNode.parentId === null) {
+        showToast('無法鏡像複製 Root 根關節，請選取左/右側分支關節', 'warn');
+        return;
+      }
+
+      // Collect subtree
+      const subtree = [];
+      const queue = [rootNode];
+      while (queue.length > 0) {
+        const curr = queue.shift();
+        subtree.push(curr);
+        state.rigNodes.filter((n) => n.parentId === curr.id).forEach((c) => queue.push(c));
+      }
+
+      const oldToNewId = new Map();
+      // Find mirrored parent if parent itself has a symmetric counterpart, else attach to same parent
+      const origParent = state.rigNodes.find((n) => n.id === rootNode.parentId);
+      let targetParentId = rootNode.parentId;
+      if (origParent) {
+        const symParentName = getSymmetricName(origParent.name);
+        if (symParentName) {
+          const symParent = state.rigNodes.find((n) => n.name === symParentName);
+          if (symParent) targetParentId = symParent.id;
+        }
+      }
+
+      for (const node of subtree) {
+        const pId = node.id === rootNode.id ? targetParentId : oldToNewId.get(node.parentId);
+        let newName = getSymmetricName(node.name) || `${node.name}_Mirror`;
+        const mirroredPos = new THREE.Vector3(-node.pos.x, node.pos.y, node.pos.z);
+        const cloned = createRigNode(newName, pId, mirroredPos, node.weightScale);
+        oldToNewId.set(node.id, cloned.id);
+      }
+
+      updateRigVisuals();
+      selectNode(oldToNewId.get(rootNode.id));
+      showToast(`已沿 X 軸鏡像複製 ${subtree.length} 個關節`, 'success');
+    }
+
+    // Delete Joint & Subtree
+    function deleteSelectedJoint() {
+      if (state.mode !== 'edit') setMode('edit');
+      if (state.isBound) clearSkinnedModel();
+
+      const target = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+      if (!target) return;
+      if (target.parentId === null) {
+        showToast('無法刪除 Root 根關節', 'warn');
+        return;
+      }
+
+      const toDelete = new Set();
+      const collect = (id) => {
+        toDelete.add(id);
+        state.rigNodes.filter((n) => n.parentId === id).forEach((c) => collect(c.id));
+      };
+      collect(target.id);
+
+      transformControls.detach();
+      state.rigNodes = state.rigNodes.filter((n) => {
+        if (toDelete.has(n.id)) {
+          rigVisualGroup.remove(n.jointMesh);
+          if (n.boneMesh) rigVisualGroup.remove(n.boneMesh);
+          return false;
+        }
+        return true;
+      });
+
+      selectNode(target.parentId);
+      showToast(`已刪除 ${toDelete.size} 個關節`, 'info');
+    }
+
+    // =========================================================================
+    // 7. HIGH-SPEED AUTO-SKINNING (PURE NUMERIC, ZERO ALLOCATION IN LOOP)
+    // =========================================================================
+    function bindSkin() {
+      if (state.rigNodes.length === 0) {
+        showToast('請先建立或套用骨架模板', 'warn');
+        return;
+      }
+      if (rawModelGroup.children.length === 0) {
+        showToast('請先匯入 3D 模型或載入測試模型', 'warn');
+        return;
+      }
+
+      const t0 = performance.now();
+      clearSkinnedModel();
+
+      // 1. Build THREE.Bone hierarchy
+      const boneMap = new Map();
+      const bonesArray = [];
+      const nodeById = new Map(state.rigNodes.map((n) => [n.id, n]));
+
+      for (const node of state.rigNodes) {
+        const bone = new THREE.Bone();
+        bone.name = node.name;
+        boneMap.set(node.id, bone);
+        bonesArray.push(bone);
+      }
+
+      let rootBone = null;
+      for (const node of state.rigNodes) {
+        const bone = boneMap.get(node.id);
+        if (node.parentId === null) {
+          bone.position.copy(node.pos);
+          rootBone = bone;
+        } else {
+          const parentNode = nodeById.get(node.parentId);
+          const parentBone = boneMap.get(node.parentId);
+          bone.position.subVectors(node.pos, parentNode.pos);
+          parentBone.add(bone);
+        }
+      }
+
+      if (!rootBone) return;
+      skinnedRootGroup.add(rootBone);
+      skinnedRootGroup.updateMatrixWorld(true);
+
+      // 2. Precompute flat arrays of bone segments for ultra-fast point-to-segment distance
+      // Each bone i corresponds to segment (ax,ay,az) -> (bx,by,bz)
+      // For a bone with children, we represent its segment from parent->this or this->child.
+      // Best standard approach: each bone i (except root if it has children) owns segment parent->bone,
+      // and leaf bones or root use their own position / average child.
+      const numBones = state.rigNodes.length;
+      const segAx = new Float32Array(numBones);
+      const segAy = new Float32Array(numBones);
+      const segAz = new Float32Array(numBones);
+      const segBx = new Float32Array(numBones);
+      const segBy = new Float32Array(numBones);
+      const segBz = new Float32Array(numBones);
+      const segScale = new Float32Array(numBones);
+
+      for (let i = 0; i < numBones; i++) {
+        const node = state.rigNodes[i];
+        segScale[i] = node.weightScale || 1.0;
+        if (node.parentId !== null) {
+          const p = nodeById.get(node.parentId);
+          segAx[i] = p.pos.x; segAy[i] = p.pos.y; segAz[i] = p.pos.z;
+          segBx[i] = node.pos.x; segBy[i] = node.pos.y; segBz[i] = node.pos.z;
+        } else {
+          // Root bone: point segment at root pos
+          segAx[i] = node.pos.x; segAy[i] = node.pos.y; segAz[i] = node.pos.z;
+          segBx[i] = node.pos.x; segBy[i] = node.pos.y; segBz[i] = node.pos.z;
+        }
+      }
+
+      const falloff = state.falloffPower;
+      const skeleton = new THREE.Skeleton(bonesArray);
+
+      // 3. Convert every Mesh in rawModelGroup to SkinnedMesh
+      rawModelGroup.updateMatrixWorld(true);
+      let totalVertsProcessed = 0;
+
+      rawModelGroup.traverse((child) => {
+        if (!child.isMesh || !child.geometry) return;
+
+        // Clone geometry and bake world matrix so vertices are in world space
+        const geom = child.geometry.clone();
+        geom.applyMatrix4(child.matrixWorld);
+        if (!geom.attributes.normal) {
+          geom.computeVertexNormals();
+        }
+
+        const posAttr = geom.attributes.position;
+        const vCount = posAttr.count;
+        totalVertsProcessed += vCount;
+        const posArr = posAttr.array;
+
+        const skinIndices = new Uint16Array(vCount * 4);
+        const skinWeights = new Float32Array(vCount * 4);
+
+        // Pure numeric loop — ZERO object allocations!
+        for (let v = 0; v < vCount; v++) {
+          const v3 = v * 3;
+          const vx = posArr[v3];
+          const vy = posArr[v3 + 1];
+          const vz = posArr[v3 + 2];
+
+          // Top 4 weights & indices
+          let w0 = 0, w1 = 0, w2 = 0, w3 = 0;
+          let i0 = 0, i1 = 0, i2 = 0, i3 = 0;
+
+          for (let b = 0; b < numBones; b++) {
+            const ax = segAx[b], ay = segAy[b], az = segAz[b];
+            const abx = segBx[b] - ax;
+            const aby = segBy[b] - ay;
+            const abz = segBz[b] - az;
+            const apx = vx - ax;
+            const apy = vy - ay;
+            const apz = vz - az;
+
+            const abLenSq = abx * abx + aby * aby + abz * abz;
+            let t = 0;
+            if (abLenSq > 1e-8) {
+              t = (apx * abx + apy * aby + apz * abz) / abLenSq;
+              if (t < 0) t = 0;
+              else if (t > 1) t = 1;
+            }
+
+            const dx = apx - abx * t;
+            const dy = apy - aby * t;
+            const dz = apz - abz * t;
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-4;
+
+            // Weight inversely proportional to distance^falloff, scaled by weightScale
+            const w = segScale[b] / Math.pow(dist, falloff);
+
+            if (w > w3) {
+              if (w > w2) {
+                w3 = w2; i3 = i2;
+                if (w > w1) {
+                  w2 = w1; i2 = i1;
+                  if (w > w0) {
+                    w1 = w0; i1 = i0;
+                    w0 = w; i0 = b;
+                  } else {
+                    w1 = w; i1 = b;
+                  }
+                } else {
+                  w2 = w; i2 = b;
+                }
+              } else {
+                w3 = w; i3 = b;
+              }
+            }
+          }
+
+          const sum = w0 + w1 + w2 + w3;
+          const invSum = sum > 1e-12 ? 1.0 / sum : 1.0;
+
+          const v4 = v * 4;
+          skinIndices[v4] = i0;
+          skinIndices[v4 + 1] = i1;
+          skinIndices[v4 + 2] = i2;
+          skinIndices[v4 + 3] = i3;
+
+          skinWeights[v4] = w0 * invSum;
+          skinWeights[v4 + 1] = w1 * invSum;
+          skinWeights[v4 + 2] = w2 * invSum;
+          skinWeights[v4 + 3] = w3 * invSum;
+        }
+
+        geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(skinIndices, 4));
+        geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(skinWeights, 4));
+
+        // Clone material to keep original intact
+        const origMat = Array.isArray(child.material)
+          ? child.material.map((m) => m.clone())
+          : child.material.clone();
+
+        const skinnedMesh = new THREE.SkinnedMesh(geom, origMat);
+        skinnedMesh.name = child.name || 'SkinnedMesh';
+        skinnedMesh.bind(skeleton);
+        skinnedRootGroup.add(skinnedMesh);
+
+        state.skinnedMeshes.push({ mesh: skinnedMesh, origMaterial: origMat });
+      });
+
+      state.boneMap = boneMap;
+      state.bonesArray = bonesArray;
+      state.isBound = true;
+      rawModelGroup.visible = false;
+
+      const elapsed = (performance.now() - t0).toFixed(0);
+      applyMeshDisplayMode();
+      updateSkinUIState();
+
+      if (state.heatmapEnabled) {
+        updateHeatmapColors();
+      }
+
+      setStatus(`蒙皮綁定完成！${totalVertsProcessed.toLocaleString()} 頂點耗時 ${elapsed} ms`);
+      showToast(`綁定成功！${totalVertsProcessed.toLocaleString()} 頂點僅耗時 ${elapsed} ms`, 'success');
+    }
+
+    // Weight Heatmap Visualization (Blue -> Green -> Yellow -> Red)
+    function updateHeatmapColors() {
+      if (!state.isBound || !state.heatmapEnabled) return;
+      const selIndex = state.rigNodes.findIndex((n) => n.id === state.selectedNodeId);
+
+      for (const item of state.skinnedMeshes) {
+        const geom = item.mesh.geometry;
+        const sIdx = geom.attributes.skinIndex.array;
+        const sWgt = geom.attributes.skinWeight.array;
+        const vCount = geom.attributes.position.count;
+
+        let colorAttr = geom.attributes.color;
+        if (!colorAttr || colorAttr.count !== vCount) {
+          colorAttr = new THREE.BufferAttribute(new Float32Array(vCount * 3), 3);
+          geom.setAttribute('color', colorAttr);
+        }
+        const colors = colorAttr.array;
+
+        for (let v = 0; v < vCount; v++) {
+          let w = 0;
+          if (selIndex >= 0) {
+            const v4 = v * 4;
+            if (sIdx[v4] === selIndex) w += sWgt[v4];
+            if (sIdx[v4 + 1] === selIndex) w += sWgt[v4 + 1];
+            if (sIdx[v4 + 2] === selIndex) w += sWgt[v4 + 2];
+            if (sIdx[v4 + 3] === selIndex) w += sWgt[v4 + 3];
+          }
+          // Map w [0..1] -> Blue -> Green -> Yellow -> Red
+          let r = 0, g = 0, b = 0;
+          if (w < 0.33) {
+            const t = w / 0.33;
+            r = 0.1 * (1 - t);
+            g = 0.25 + 0.65 * t;
+            b = 0.85 * (1 - t) + 0.3 * t;
+          } else if (w < 0.66) {
+            const t = (w - 0.33) / 0.33;
+            r = 0.95 * t;
+            g = 0.9;
+            b = 0.3 * (1 - t);
+          } else {
+            const t = (w - 0.66) / 0.34;
+            r = 0.95;
+            g = 0.9 * (1 - t) + 0.15 * t;
+            b = 0.1;
+          }
+          const v3 = v * 3;
+          colors[v3] = r;
+          colors[v3 + 1] = g;
+          colors[v3 + 2] = b;
+        }
+        colorAttr.needsUpdate = true;
+      }
+      applyMeshDisplayMode();
+    }
+
+    // =========================================================================
+    // 8. POSE TEST MODE & PROCEDURAL TEST ANIMATIONS
+    // =========================================================================
+    function setMode(newMode) {
+      if (newMode === 'pose' && !state.isBound) {
+        showToast('請先點擊「計算權重並綁定 (Bind Skin)」後再進入測試動作模式', 'warn');
+        return;
+      }
+      state.mode = newMode;
+      state.activeAnim = null;
+
+      const btnEdit = document.getElementById('btn-mode-edit');
+      const btnPose = document.getElementById('btn-mode-pose');
+
+      if (newMode === 'edit') {
+        btnEdit.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition-all bg-cyan-600 text-white shadow';
+        btnPose.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200';
+        if (state.isBound) resetPose();
+        // Restore visual spheres to edit positions
+        updateRigVisuals();
+      } else {
+        btnPose.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition-all bg-indigo-600 text-white shadow';
+        btnEdit.className = 'px-3 py-1 text-xs font-semibold rounded-lg transition-all text-slate-400 hover:text-slate-200';
+      }
+
+      selectNode(state.selectedNodeId);
+    }
+
+    function resetPose() {
+      state.activeAnim = null;
+      for (const bone of state.bonesArray) {
+        bone.rotation.set(0, 0, 0);
+      }
+      syncVisualsFromBones();
+      setStatus('已重置骨架至初始 Bind Pose');
+    }
+
+    const _tmpWorldPos = new THREE.Vector3();
+    function syncVisualsFromBones() {
+      if (!state.isBound) return;
+      skinnedRootGroup.updateMatrixWorld(true);
+      const s = getJointVisualScale();
+      const posMap = new Map();
+
+      for (const node of state.rigNodes) {
+        const bone = state.boneMap.get(node.id);
+        if (bone) {
+          bone.getWorldPosition(_tmpWorldPos);
+          node.jointMesh.position.copy(_tmpWorldPos);
+          posMap.set(node.id, _tmpWorldPos.clone());
+        }
+      }
+
+      for (const node of state.rigNodes) {
+        if (node.boneMesh && node.parentId !== null) {
+          const pPos = posMap.get(node.parentId);
+          const cPos = posMap.get(node.id);
+          if (pPos && cPos) {
+            _dirVec.subVectors(cPos, pPos);
+            const len = _dirVec.length();
+            if (len > 0.0001) {
+              node.boneMesh.visible = true;
+              node.boneMesh.position.copy(pPos);
+              _dirVec.normalize();
+              _quat.setFromUnitVectors(_upVec, _dirVec);
+              node.boneMesh.quaternion.copy(_quat);
+              node.boneMesh.scale.set(s, len, s);
+            }
+          }
+        }
+      }
+    }
+
+    function updateTestAnimation(dt) {
+      if (!state.isBound || !state.activeAnim) return;
+      state.animTime += dt;
+      const t = state.animTime;
+
+      if (state.activeAnim === 'wave') {
+        // Auto-detect tail or spine chain
+        const chain = state.rigNodes.filter((n) => /tail|spine|fin|neck/i.test(n.name));
+        const targets = chain.length > 0 ? chain : state.rigNodes.slice(1);
+        targets.forEach((node, idx) => {
+          const bone = state.boneMap.get(node.id);
+          if (bone) {
+            bone.rotation.z = Math.sin(t * 3.5 - idx * 0.65) * 0.28;
+            bone.rotation.x = Math.cos(t * 2.2 - idx * 0.5) * 0.12;
+          }
+        });
+      } else if (state.activeAnim === 'idle') {
+        for (const node of state.rigNodes) {
+          const bone = state.boneMap.get(node.id);
+          if (!bone) continue;
+          if (/spine|chest/i.test(node.name)) {
+            bone.rotation.x = Math.sin(t * 2.0) * 0.06;
+          } else if (/upperarm_l|shoulder_l/i.test(node.name)) {
+            bone.rotation.z = Math.sin(t * 2.0) * 0.08;
+          } else if (/upperarm_r|shoulder_r/i.test(node.name)) {
+            bone.rotation.z = -Math.sin(t * 2.0) * 0.08;
+          } else if (/head/i.test(node.name)) {
+            bone.rotation.y = Math.sin(t * 1.1) * 0.12;
+          } else if (/tail/i.test(node.name)) {
+            bone.rotation.z = Math.sin(t * 2.0) * 0.08;
+          }
+        }
+      }
+      syncVisualsFromBones();
+    }
+
+    // =========================================================================
+    // 9. EXPORT STANDARD RIGGED GLB
+    // =========================================================================
+    function exportRiggedGLB() {
+      if (!state.isBound) {
+        showToast('請先完成「計算權重並綁定」再匯出 GLB', 'warn');
+        return;
+      }
+
+      // 1. Reset to Bind Pose so test animation isn't baked in
+      resetPose();
+
+      // 2. Temporarily restore original materials if heatmap is active
+      const wasHeatmap = state.heatmapEnabled;
+      if (wasHeatmap) {
+        for (const item of state.skinnedMeshes) {
+          item.mesh.material = item.origMaterial;
+        }
+      }
+      // Ensure opaque/original material properties before export
+      const prevDisplay = state.displayMode;
+      state.displayMode = 'solid';
+      state.heatmapEnabled = false;
+      applyMeshDisplayMode();
+
+      setStatus('正在打包匯出標準帶骨架 .glb...');
+      const exporter = new GLTFExporter();
+      exporter.parse(
+        skinnedRootGroup,
+        (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${state.modelName}_rigged.glb`;
+          a.click();
+          URL.revokeObjectURL(url);
+
+          // Restore viewport display state
+          state.displayMode = prevDisplay;
+          state.heatmapEnabled = wasHeatmap;
+          applyMeshDisplayMode();
+
+          setStatus(`已匯出 ${state.modelName}_rigged.glb`);
+          showToast(`成功匯出 ${state.modelName}_rigged.glb！`, 'success');
+        },
+        (err) => {
+          console.error(err);
+          state.displayMode = prevDisplay;
+          state.heatmapEnabled = wasHeatmap;
+          applyMeshDisplayMode();
+          showToast('匯出 GLB 時發生錯誤', 'error');
+        },
+        { binary: true }
+      );
+    }
+
+    // =========================================================================
+    // 10. UI RENDERING & EVENT BINDINGS
+    // =========================================================================
+    function renderHierarchyTree() {
+      const container = document.getElementById('hierarchy-tree');
+      document.getElementById('bone-count-badge').textContent = `${state.rigNodes.length} 節點`;
+      container.innerHTML = '';
+
+      const childrenMap = new Map();
+      for (const n of state.rigNodes) {
+        if (!childrenMap.has(n.parentId)) childrenMap.set(n.parentId, []);
+        childrenMap.get(n.parentId).push(n);
+      }
+
+      function buildRows(parentId, depth) {
+        const list = childrenMap.get(parentId) || [];
+        for (const node of list) {
+          const kids = childrenMap.get(node.id) || [];
+          const hasKids = kids.length > 0;
+          const isSel = node.id === state.selectedNodeId;
+
+          const row = document.createElement('div');
+          row.className = `flex items-center gap-1 px-1.5 py-1 rounded-md cursor-pointer transition ${
+            isSel ? 'bg-cyan-600/30 text-cyan-200 border border-cyan-500/40' : 'hover:bg-slate-800/80 text-slate-300 border border-transparent'
+          }`;
+          row.style.paddingLeft = `${depth * 14 + 6}px`;
+
+          const toggleBtn = document.createElement('span');
+          toggleBtn.className = 'w-4 h-4 flex items-center justify-center text-[10px] text-slate-500 hover:text-slate-200 shrink-0';
+          toggleBtn.textContent = hasKids ? (node.collapsed ? '▸' : '▾') : '•';
+          if (hasKids) {
+            toggleBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              node.collapsed = !node.collapsed;
+              renderHierarchyTree();
+            });
+          }
+
+          const dot = document.createElement('span');
+          dot.className = `w-2 h-2 rounded-full shrink-0 ${node.parentId === null ? 'bg-rose-400' : (isSel ? 'bg-amber-400' : 'bg-cyan-400')}`;
+
+          const label = document.createElement('span');
+          label.className = 'truncate flex-1';
+          label.textContent = node.name;
+
+          row.appendChild(toggleBtn);
+          row.appendChild(dot);
+          row.appendChild(label);
+          row.addEventListener('click', () => selectNode(node.id));
+          container.appendChild(row);
+
+          if (hasKids && !node.collapsed) {
+            buildRows(node.id, depth + 1);
+          }
+        }
+      }
+
+      buildRows(null, 0);
+    }
+
+    function updateJointPosReadout(node) {
+      document.getElementById('pos-x').textContent = node.pos.x.toFixed(2);
+      document.getElementById('pos-y').textContent = node.pos.y.toFixed(2);
+      document.getElementById('pos-z').textContent = node.pos.z.toFixed(2);
+    }
+
+    function updateJointPropsUI() {
+      const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+      const emptyEl = document.getElementById('joint-props-empty');
+      const panelEl = document.getElementById('joint-props-panel');
+
+      if (!node) {
+        emptyEl.classList.remove('hidden');
+        panelEl.classList.add('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+      panelEl.classList.remove('hidden');
+
+      document.getElementById('input-joint-name').value = node.name;
+      document.getElementById('slider-weight-scale').value = node.weightScale;
+      document.getElementById('val-weight-scale').textContent = `${node.weightScale.toFixed(2)}x`;
+      updateJointPosReadout(node);
+    }
+
+    function updateSkinUIState() {
+      const badge = document.getElementById('skin-status-badge');
+      const chkHeatmap = document.getElementById('chk-heatmap');
+      const btnReset = document.getElementById('btn-reset-pose');
+      const btnWave = document.getElementById('btn-anim-wave');
+      const btnIdle = document.getElementById('btn-anim-idle');
+      const btnExport = document.getElementById('btn-export-glb');
+      const btnExportTop = document.getElementById('btn-export-glb-top');
+
+      if (state.isBound) {
+        badge.textContent = '已綁定';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        badge.textContent = '未綁定';
+        badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400';
+        state.heatmapEnabled = false;
+        chkHeatmap.checked = false;
+        document.getElementById('heatmap-legend').classList.add('hidden');
+      }
+
+      chkHeatmap.disabled = !state.isBound;
+      btnReset.disabled = !state.isBound;
+      btnWave.disabled = !state.isBound;
+      btnIdle.disabled = !state.isBound;
+      btnExport.disabled = !state.isBound;
+      btnExportTop.disabled = !state.isBound;
+    }
+
+    // Raycasting for clicking joints in 3D Viewport
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let pointerDownPos = { x: 0, y: 0 };
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (e.button !== 0) return;
+      const dx = e.clientX - pointerDownPos.x;
+      const dy = e.clientY - pointerDownPos.y;
+      if (dx * dx + dy * dy > 25) return; // Ignore drags
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const targets = state.rigNodes.map((n) => n.jointMesh);
+      const hits = raycaster.intersectObjects(targets, false);
+      if (hits.length > 0) {
+        const nodeId = hits[0].object.userData.rigNodeId;
+        if (nodeId !== undefined) selectNode(nodeId);
+      }
+    });
+
+    // Drag & Drop GLB
+    const dropOverlay = document.getElementById('drop-overlay');
+    window.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.add('active');
+    });
+    window.addEventListener('dragleave', (e) => {
+      if (e.relatedTarget === null) dropOverlay.classList.remove('active');
+    });
+    window.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropOverlay.classList.remove('active');
+      const file = e.dataTransfer?.files?.[0];
+      if (file && /\.(glb|gltf)$/i.test(file.name)) {
+        loadGLBFile(file);
+      } else if (file) {
+        showToast('請拖放 .glb 或 .gltf 格式的 3D 模型', 'warn');
+      }
+    });
+
+    // File Input GLB
+    document.getElementById('file-input-glb').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) loadGLBFile(file);
+      e.target.value = '';
+    });
+
+    // Demo Model Button
+    document.getElementById('btn-load-demo').addEventListener('click', loadDemoMermaidModel);
+
+    // Display Mode Buttons
+    document.querySelectorAll('.mesh-display-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.displayMode = btn.dataset.display;
+        document.querySelectorAll('.mesh-display-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'mesh-display-btn py-1 rounded-md font-medium bg-cyan-600 text-white transition'
+            : 'mesh-display-btn py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition';
+        });
+        applyMeshDisplayMode();
+      });
+    });
+
+    // Opacity Slider
+    document.getElementById('slider-opacity').addEventListener('input', (e) => {
+      state.meshOpacity = parseFloat(e.target.value);
+      document.getElementById('val-opacity').textContent = `${Math.round(state.meshOpacity * 100)}%`;
+      applyMeshDisplayMode();
+    });
+
+    // Template Buttons
+    document.querySelectorAll('.template-btn').forEach((btn) => {
+      btn.addEventListener('click', () => loadRigTemplate(btn.dataset.template));
+    });
+
+    // JSON Export / Import Rig
+    document.getElementById('btn-export-json').addEventListener('click', () => {
+      const data = state.rigNodes.map((n) => ({
+        id: n.id,
+        name: n.name,
+        parentId: n.parentId,
+        pos: [n.pos.x, n.pos.y, n.pos.z],
+        weightScale: n.weightScale,
+      }));
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.modelName}_rig.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已匯出骨架結構 JSON', 'success');
+    });
+
+    document.getElementById('file-input-json').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const arr = JSON.parse(reader.result);
+          if (!Array.isArray(arr) || arr.length === 0) throw new Error('Invalid format');
+          clearRig();
+          const oldToNew = new Map();
+          for (const item of arr) {
+            const pId = item.parentId !== null ? (oldToNew.get(item.parentId) ?? null) : null;
+            const node = createRigNode(
+              item.name || 'Joint',
+              pId,
+              new THREE.Vector3(item.pos[0], item.pos[1], item.pos[2]),
+              item.weightScale ?? 1.0
+            );
+            oldToNew.set(item.id, node.id);
+          }
+          updateRigVisuals();
+          if (state.rigNodes.length > 0) selectNode(state.rigNodes[0].id);
+          renderHierarchyTree();
+          showToast(`已匯入自訂骨架 (${state.rigNodes.length} 個關節)`, 'success');
+        } catch (err) {
+          showToast('骨架 JSON 格式錯誤', 'error');
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    // Mode Buttons
+    document.getElementById('btn-mode-edit').addEventListener('click', () => setMode('edit'));
+    document.getElementById('btn-mode-pose').addEventListener('click', () => setMode('pose'));
+
+    // Joint Property Inputs
+    document.getElementById('chk-symmetry-x').addEventListener('change', (e) => {
+      state.symmetryX = e.target.checked;
+    });
+
+    document.getElementById('input-joint-name').addEventListener('input', (e) => {
+      const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+      if (node) {
+        node.name = e.target.value;
+        const bone = state.boneMap.get(node.id);
+        if (bone) bone.name = node.name;
+        renderHierarchyTree();
+      }
+    });
+
+    document.getElementById('slider-weight-scale').addEventListener('input', (e) => {
+      const node = state.rigNodes.find((n) => n.id === state.selectedNodeId);
+      if (node) {
+        node.weightScale = parseFloat(e.target.value);
+        document.getElementById('val-weight-scale').textContent = `${node.weightScale.toFixed(2)}x`;
+      }
+    });
+
+    document.getElementById('btn-add-child').addEventListener('click', addChildJoint);
+    document.getElementById('btn-mirror-branch').addEventListener('click', mirrorSelectedBranch);
+    document.getElementById('btn-delete-joint').addEventListener('click', deleteSelectedJoint);
+
+    // Skinning Controls
+    document.getElementById('slider-falloff').addEventListener('input', (e) => {
+      state.falloffPower = parseFloat(e.target.value);
+      document.getElementById('val-falloff').textContent = state.falloffPower.toFixed(1);
+    });
+
+    document.getElementById('btn-bind-skin').addEventListener('click', bindSkin);
+
+    document.getElementById('chk-heatmap').addEventListener('change', (e) => {
+      state.heatmapEnabled = e.target.checked;
+      document.getElementById('heatmap-legend').classList.toggle('hidden', !state.heatmapEnabled);
+      if (state.heatmapEnabled) {
+        updateHeatmapColors();
+      } else {
+        for (const item of state.skinnedMeshes) {
+          item.mesh.material = item.origMaterial;
+        }
+        applyMeshDisplayMode();
+      }
+    });
+
+    // Pose Test Buttons
+    document.getElementById('btn-reset-pose').addEventListener('click', resetPose);
+    document.getElementById('btn-anim-wave').addEventListener('click', () => {
+      if (state.mode !== 'pose') setMode('pose');
+      state.activeAnim = state.activeAnim === 'wave' ? null : 'wave';
+      setStatus(state.activeAnim ? '正在播放：波浪擺動測試' : '已暫停測試動作');
+    });
+    document.getElementById('btn-anim-idle').addEventListener('click', () => {
+      if (state.mode !== 'pose') setMode('pose');
+      state.activeAnim = state.activeAnim === 'idle' ? null : 'idle';
+      setStatus(state.activeAnim ? '正在播放：全身呼吸待機測試' : '已暫停測試動作');
+    });
+
+    // Export GLB Buttons
+    document.getElementById('btn-export-glb').addEventListener('click', exportRiggedGLB);
+    document.getElementById('btn-export-glb-top').addEventListener('click', exportRiggedGLB);
+
+    // Camera Presets & Keyboard Shortcuts
+    document.querySelectorAll('.cam-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam));
+    });
+    document.getElementById('btn-fit-cam').addEventListener('click', fitCameraToModel);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+      if (e.key === '1') setCameraPreset('front');
+      else if (e.key === '3') setCameraPreset('right');
+      else if (e.key === '7') setCameraPreset('top');
+      else if (e.key === '0') setCameraPreset('persp');
+      else if (e.key === 'f' || e.key === 'F') fitCameraToModel();
+    });
+
+    // Responsive Resize
+    const resizeObserver = new ResizeObserver(() => {
+      const w = viewportEl.clientWidth;
+      const h = viewportEl.clientHeight;
+      if (w > 0 && h > 0) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+    });
+    resizeObserver.observe(viewportEl);
+
+    // =========================================================================
+    // 11. ANIMATION LOOP & INITIALIZATION
+    // =========================================================================
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (state.mode === 'pose' && state.isBound) {
+        if (state.activeAnim) {
+          updateTestAnimation(dt);
+        } else {
+          syncVisualsFromBones();
+        }
+      }
+
+      orbitControls.update();
+      renderer.render(scene, camera);
+    }
+
+    // Boot with Demo Mermaid so the workspace is immediately interactive
+    window.addEventListener('load', () => {
+      loadDemoMermaidModel();
+      animate();
+    });
+  </script>
+</body>
+</html>
