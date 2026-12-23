@@ -704,8 +704,18 @@
     /* Workflow Switcher Tabs */
     .wf-tabs {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .rig-checks-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px;
     }
 
     .wf-tab {
@@ -797,151 +807,6 @@
       color: var(--text-dim);
       text-align: center;
       margin-top: 6px;
-    }
-    /* 3D Interactive 4-View Crop Preview */
-    .crop3d-editor {
-      background: var(--bg-input);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 10px;
-      margin-bottom: 12px;
-    }
-
-    .crop3d-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .crop3d-stage {
-      position: relative;
-      width: 100%;
-      background: #0b0c0e;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      overflow: hidden;
-      user-select: none;
-      -webkit-user-select: none;
-      touch-action: pan-y;
-    }
-
-    .crop3d-stage img {
-      width: 100%;
-      height: auto;
-      display: block;
-      pointer-events: none;
-    }
-
-    .crop3d-overlay {
-      position: absolute;
-      inset: 0;
-    }
-
-    .crop3d-box {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      box-sizing: border-box;
-      border-top: 2px solid var(--box-color);
-      border-bottom: 2px solid var(--box-color);
-      pointer-events: none;
-    }
-
-    .crop3d-box-label {
-      position: absolute;
-      top: 4px;
-      left: 4px;
-      background: rgba(15, 16, 20, 0.82);
-      color: var(--box-color);
-      border: 1px solid var(--box-color);
-      border-radius: 4px;
-      padding: 1px 5px;
-      font-size: 10px;
-      font-weight: 700;
-      line-height: 1.3;
-      white-space: nowrap;
-    }
-
-    .crop3d-divider {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      width: 28px;
-      margin-left: -14px;
-      cursor: ew-resize;
-      touch-action: none;
-      z-index: 5;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .crop3d-divider::before {
-      content: "";
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      width: 2px;
-      margin-left: -1px;
-      background: #ffffff;
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
-    }
-
-    .crop3d-divider-knob {
-      position: relative;
-      z-index: 2;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      background: var(--accent);
-      color: #111;
-      border: 2px solid #fff;
-      font-size: 11px;
-      font-weight: 700;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
-    }
-
-    .crop3d-divider.dragging .crop3d-divider-knob {
-      transform: scale(1.18);
-      background: #fbbf24;
-    }
-
-    .crop3d-coords-list {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 8px;
-    }
-
-    .crop3d-coord-card {
-      background: #181a1f;
-      border: 1px solid var(--border);
-      border-left: 3px solid var(--box-color);
-      border-radius: 5px;
-      padding: 6px 8px;
-      font-family: var(--mono);
-      font-size: 11px;
-    }
-
-    .crop3d-coord-title {
-      font-family: inherit;
-      font-weight: 700;
-      color: var(--box-color);
-      margin-bottom: 2px;
-    }
-
-    .crop3d-coord-vals {
-      color: var(--text-main);
-      line-height: 1.4;
     }
   </style>
 </head>
@@ -1099,7 +964,7 @@
       </div>
     </div>
 
-    <!-- Seed 與 輸出影片節點 -->
+    <!-- Seed 與 輸出節點 -->
     <div class="grid-2 field-group">
       <div>
         <label for="cfgSeedNodeId">Seed 節點 ID</label>
@@ -1220,7 +1085,7 @@
     </div>
 
     <div id="noPromptHint" class="hint hidden" style="margin-bottom:10px;">
-      此工作流未綁定提示詞節點（純多視角參考圖驅動），上傳圖片後即可直接生成 3D 模型。
+      此工作流未綁定提示詞節點（Hunyuan3D v2.1 單圖生 3D，內建 BiRefNet 自動去背），上傳圖片後即可直接生成 3D 模型。
     </div>
 
     <hr class="divider" />
@@ -1344,85 +1209,99 @@
       </div>
     </div>
 
-    <!-- 3D 多視角裁切與輸出品質參數區 -->
+    <!-- Hunyuan3D v2.1 參數區 -->
     <div id="threeDParamsGroup" class="hidden">
       <div class="grid-2 field-group">
         <div>
           <label for="input3dFaceCount">
-            🔺 目標三角面數 <span class="node-badge">ID:186</span>
+            🔺 目標三角面數 <span class="node-badge">ID:22</span>
           </label>
-          <input id="input3dFaceCount" class="mono" type="number" min="10000" max="700000" step="10000" value="150000" />
-          <div class="hint">建議 10萬~20萬（原 70萬）</div>
+          <input id="input3dFaceCount" class="mono" type="number" min="5000" max="300000" step="5000" value="50000" />
+          <div class="hint">DecimateMesh 簡化面數（預設 50,000）</div>
         </div>
         <div>
-          <label for="select3dTexRes">
-            🖼 主貼圖解析度 <span class="node-badge">ID:288</span>
+          <label for="select3dOctreeRes">
+            🧊 八叉樹解析度 <span class="node-badge">ID:19:8</span>
           </label>
-          <select id="select3dTexRes">
-            <option value="1024">1024 × 1024（輕量測試）</option>
-            <option value="2048" selected>2048 × 2048（推薦平衡）</option>
-            <option value="4096">4096 × 4096（超高精細）</option>
+          <select id="select3dOctreeRes">
+            <option value="128">128（快速草模）</option>
+            <option value="256" selected>256（推薦預設）</option>
+            <option value="384">384（高精細）</option>
+            <option value="512">512（極高細節・較吃顯存）</option>
           </select>
-          <div class="hint">影響 UV 與 BaseColor 容量</div>
+          <div class="hint">VAEDecodeHunyuan3D 幾何細節</div>
         </div>
-      </div>
-
-      <div class="field-group">
-        <label for="select3dBakeRes">
-          ✨ 法線 / AO 貼圖解析度 <span class="node-badge">ID:224/233</span>
-        </label>
-        <select id="select3dBakeRes">
-          <option value="512">512 × 512（最省容量）</option>
-          <option value="1024" selected>1024 × 1024（推薦）</option>
-          <option value="2048">2048 × 2048（高精度）</option>
-          <option value="0">沿用 JSON 模板預設</option>
-        </select>
-      </div>
-
-      <hr class="divider" />
-
-      <div class="field-group">
-        <label class="toggle-card active" id="autoCrop3dCard" for="chkAutoCrop3d">
-          <div class="toggle-info">
-            <div class="toggle-title">✂ 自動四視圖裁切覆寫</div>
-            <div id="autoCrop3dDesc" class="toggle-sub">目前：開啟（依下方尺寸與共用邊自動覆寫 4 顆裁切節點）</div>
-          </div>
-          <span class="switch">
-            <input id="chkAutoCrop3d" type="checkbox" checked />
-            <span class="slider"></span>
-          </span>
-        </label>
       </div>
 
       <div class="grid-2 field-group">
         <div>
-          <label for="input3dCropW">四視圖大圖總寬度</label>
-          <input id="input3dCropW" class="mono" type="number" min="256" max="8192" step="1" value="2112" />
+          <label for="input3dSteps">
+            🔁 採樣步數 Steps <span class="node-badge">ID:19:7</span>
+          </label>
+          <input id="input3dSteps" class="mono" type="number" min="10" max="80" step="1" value="30" />
+          <div class="hint">KSampler 步數（預設 30）</div>
         </div>
         <div>
-          <label for="input3dCropH">四視圖大圖總高度</label>
-          <input id="input3dCropH" class="mono" type="number" min="256" max="8192" step="1" value="896" />
+          <label for="input3dCfg">
+            🎛 引導強度 CFG <span class="node-badge">ID:19:7</span>
+          </label>
+          <input id="input3dCfg" class="mono" type="number" min="1" max="15" step="0.5" value="5" />
+          <div class="hint">KSampler CFG（預設 5）</div>
         </div>
       </div>
+
       <div class="field-group">
-        <label for="input3dViewOrder">🔀 視角輸出順序（正 / 左 / 背 / 右 依序對應原圖格號 1~4）</label>
-        <input id="input3dViewOrder" class="mono" type="text" inputmode="numeric" maxlength="4" value="1234" placeholder="1234 / 1432 / 1243" />
-        <div id="viewOrder3dHint" class="hint">正=格1｜左=格2｜背=格3｜右=格4（1234=原順序，1432=左右交換）</div>
+        <label for="input3dThreshold">
+          📐 體素轉網格閾值 Threshold <span class="node-badge">ID:19:9</span>
+        </label>
+        <input id="input3dThreshold" class="mono" type="number" min="0.1" max="0.95" step="0.05" value="0.6" />
+        <div class="hint">VoxelToMesh（surface net，預設 0.6；調高表面較收縮、調低較膨脹）</div>
+      </div>
+    </div>
+    <!-- SkinTokens 綁骨架參數區 -->
+    <div id="rigParamsGroup" class="hidden">
+      <div class="grid-2 field-group">
+        <div>
+          <label for="selectRigConvention">
+            🦴 骨架命名規範 <span class="node-badge">ID:3</span>
+          </label>
+          <select id="selectRigConvention">
+            <option value="Mixamo" selected>Mixamo（預設通用）</option>
+            <option value="VRM">VRM</option>
+            <option value="Rigify">Rigify (Blender)</option>
+            <option value="UE5">UE5 (Unreal)</option>
+          </select>
+        </div>
+        <div>
+          <label for="inputRigPrefix">
+            💾 輸出檔名前綴 <span class="node-badge">ID:3</span>
+          </label>
+          <input id="inputRigPrefix" class="mono" type="text" value="skintokens_rigged" placeholder="skintokens_rigged" />
+        </div>
       </div>
 
-      <div id="crop3dEditorWrap" class="crop3d-editor hidden">
-        <div class="crop3d-header">
-          <span>📐 裁切框預覽（左右拖曳共用邊微調）</span>
-          <button id="btnReset3dCrops" class="btn-sm" type="button">↺ 重置均分</button>
+      <div class="grid-2 field-group">
+        <div>
+          <label for="inputRigBeams">🔍 Num Beams</label>
+          <input id="inputRigBeams" class="mono" type="number" min="1" max="32" step="1" value="10" />
         </div>
-        <div id="crop3dStage" class="crop3d-stage">
-          <img id="crop3dPreviewImg" alt="四視圖裁切預覽" />
-          <div id="crop3dOverlay" class="crop3d-overlay"></div>
+        <div>
+          <label for="inputRigTemp">🌡 Temperature</label>
+          <input id="inputRigTemp" class="mono" type="number" min="0.1" max="2" step="0.1" value="1" />
         </div>
-        <div id="crop3dCoordsList" class="crop3d-coords-list"></div>
       </div>
 
-      <div id="crop3dCalcHint" class="hint" style="margin-bottom:10px;">每格裁切：528 × 896（X = 0, 528, 1056, 1584｜Y = 0）</div>
+      <div class="field-group">
+        <label>⚙ SkinTokens 綁定選項</label>
+        <div class="rig-checks-grid">
+          <label class="checkbox-label"><input id="chkRigRelabel" type="checkbox" />重新命名骨架 (relabel)</label>
+          <label class="checkbox-label"><input id="chkRigRelabelFingers" type="checkbox" checked />手指命名 (relabel_fingers)</label>
+          <label class="checkbox-label"><input id="chkRigCleanWeights" type="checkbox" checked />清理權重 (clean_weights)</label>
+          <label class="checkbox-label"><input id="chkRigUseTransfer" type="checkbox" checked />權重轉移 (use_transfer)</label>
+          <label class="checkbox-label"><input id="chkRigUsePostprocess" type="checkbox" checked />後處理 (use_postprocess)</label>
+          <label class="checkbox-label"><input id="chkRigUseSkeleton" type="checkbox" />沿用骨架 (use_skeleton)</label>
+        </div>
+      </div>
     </div>
 
     <!-- Seed 控制 -->
@@ -1462,7 +1341,7 @@
     </div>
   </section>
 
-  <!-- ==================== 4. 影片預覽與下載 ==================== -->
+  <!-- ==================== 4. 結果預覽與下載 ==================== -->
   <section id="outputPanel" class="panel hidden">
     <div class="panel-header">
       <div class="panel-title">🎬 生成結果預覽</div>
@@ -1476,7 +1355,7 @@
         <div id="output3dPlaceholder">
           <div class="output-3d-icon">🧊</div>
           <div id="output3dName" class="output-3d-name">model.glb</div>
-          <div class="hint">3D 模型已生成，點下方「下載 3D 模型」後將自動開啟預覽視窗</div>
+          <div class="hint">3D 模型已生成，點下方「下載並預覽 3D」後將自動開啟預覽視窗</div>
           <div class="viewer3d-toolbar" style="margin-top:10px;">
             <button id="btnPreview3dNow" class="btn-sm btn-ai" type="button">👁 直接載入預覽</button>
             <button id="btnPickLocal3d" class="btn-sm" type="button">📂 開啟本機 .glb</button>
@@ -1528,7 +1407,7 @@
       <div class="panel-title">📟 系統日誌 (Log)</div>
       <button id="btnClearLog" class="btn-sm" type="button">清除</button>
     </div>
-    <div id="consoleLog" class="console-log">系統初始化完成。支援圖片與影片（MP4/MOV）上傳預覽，未選檔的參考槽位將於送出前自動移除節點。</div>
+    <div id="consoleLog" class="console-log">系統初始化完成。支援圖片與影片（MP4/MOV）上傳預覽，3D 工作流已內建 Hunyuan3D v2.1 模板。</div>
   </section>
 
 </main>
@@ -1557,8 +1436,596 @@
     activeProfileId: 'h3_r2v'
   };
 
-  const PROFILE_ORDER = ['h3_r2v', 'qwen_t2i', 'pixal3d_mv'];
+  const PROFILE_ORDER = ['h3_r2v', 'qwen_t2i', 'hunyuan3d_v21', 'skintokens_rig'];
   const TURNAROUND_PROMPT_PREFIX = '角色設定四視圖（Character Turnaround Sheet），畫面水平均分為四等份，從左到右依序排列同一個角色的四個正交視角：最左側為正面視角、左二為左側側面視角、右二為背面視角、最右側為右側側面視角。';
+
+  // 內建 Hunyuan3D v2.1 單圖生 3D 工作流模板
+  const DEFAULT_HUNYUAN3D_WORKFLOW = {
+    "2": {
+      "inputs": {
+        "image": "mermaid_simple_45deg_square.png"
+      },
+      "class_type": "LoadImage",
+      "_meta": {
+        "title": "載入圖片",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "10": {
+      "inputs": {
+        "filename_prefix": "3d/ComfyUI",
+        "image": "",
+        "mesh": [
+          "22",
+          0
+        ]
+      },
+      "class_type": "SaveGLB",
+      "_meta": {
+        "title": "SaveGLB",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "21": {
+      "inputs": {
+        "model": "BiRefNet-general",
+        "sensitivity": 1,
+        "mask_blur": 0,
+        "mask_offset": 0,
+        "invert_output": false,
+        "refine_foreground": false,
+        "background": "Color",
+        "background_color": "#222222",
+        "image": [
+          "2",
+          0
+        ]
+      },
+      "class_type": "BiRefNetRMBG",
+      "_meta": {
+        "title": "BiRefNet (RMBG)",
+        "cnr_id": "comfyui-rmbg",
+        "ver": "58f1947a11567a9f8b707223185570850e773856"
+      }
+    },
+    "22": {
+      "inputs": {
+        "target_face_count": 50000,
+        "placement_mode": "midpoint",
+        "mesh": [
+          "19:9",
+          0
+        ]
+      },
+      "class_type": "DecimateMesh",
+      "_meta": {
+        "title": "簡化網格",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "19:1": {
+      "inputs": {
+        "ckpt_name": "hunyuan_3d_v2.1.safetensors"
+      },
+      "class_type": "ImageOnlyCheckpointLoader",
+      "_meta": {
+        "title": "僅影像權重載入器（img2vid 模型）",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:3": {
+      "inputs": {
+        "shift": 1,
+        "sampling": "flow",
+        "model": [
+          "19:1",
+          0
+        ]
+      },
+      "class_type": "ModelSamplingAuraFlow",
+      "_meta": {
+        "title": "模型取樣 AuraFlow",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:13": {
+      "inputs": {
+        "crop": "center",
+        "clip_vision": [
+          "19:1",
+          1
+        ],
+        "image": [
+          "21",
+          0
+        ]
+      },
+      "class_type": "CLIPVisionEncode",
+      "_meta": {
+        "title": "CLIP Vision 編碼",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:6": {
+      "inputs": {
+        "clip_vision_output": [
+          "19:13",
+          0
+        ]
+      },
+      "class_type": "Hunyuan3Dv2Conditioning",
+      "_meta": {
+        "title": "Hunyuan3Dv2Conditioning",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:4": {
+      "inputs": {
+        "resolution": 4096,
+        "batch_size": 1
+      },
+      "class_type": "EmptyLatentHunyuan3Dv2",
+      "_meta": {
+        "title": "空白 Hunyuan 3D v2 潛在空間",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:7": {
+      "inputs": {
+        "seed": 793452359396075,
+        "steps": 30,
+        "cfg": 5,
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "19:3",
+          0
+        ],
+        "positive": [
+          "19:6",
+          0
+        ],
+        "negative": [
+          "19:6",
+          1
+        ],
+        "latent_image": [
+          "19:4",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "KSampler",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:8": {
+      "inputs": {
+        "num_chunks": 8000,
+        "octree_resolution": 256,
+        "samples": [
+          "19:7",
+          0
+        ],
+        "vae": [
+          "19:1",
+          2
+        ]
+      },
+      "class_type": "VAEDecodeHunyuan3D",
+      "_meta": {
+        "title": "Hunyuan 3D VAE 解碼",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    },
+    "19:9": {
+      "inputs": {
+        "algorithm": "surface net",
+        "threshold": 0.6,
+        "voxel": [
+          "19:8",
+          0
+        ]
+      },
+      "class_type": "VoxelToMesh",
+      "_meta": {
+        "title": "體素轉網格",
+        "cnr_id": "comfy-core",
+        "ver": "0.3.59"
+      }
+    }
+  };
+  // 內建 Qwen Image 2.1 文生圖工作流模板
+  const DEFAULT_QWEN_T2I_WORKFLOW = {
+    "13": {
+      "inputs": {
+        "aspect_ratio": "1:1 (Square)",
+        "megapixels": 1,
+        "multiple": 8
+      },
+      "class_type": "ResolutionSelector",
+      "_meta": {
+        "title": "解析度選擇器",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "461": {
+      "inputs": {
+        "filename_prefix": "Qwen_image_2.1",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "459:457",
+          0
+        ]
+      },
+      "class_type": "SaveImageAdvanced",
+      "_meta": {
+        "title": "儲存影像（進階）",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:451": {
+      "inputs": {
+        "unet_name": "qwen_image_2.1_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "class_type": "UNETLoader",
+      "_meta": {
+        "title": "載入擴散模型",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:452": {
+      "inputs": {
+        "prompt": [
+          "459:472",
+          0
+        ],
+        "negative_prompt": "",
+        "resolution": 1024,
+        "clip": [
+          "459:453",
+          0
+        ]
+      },
+      "class_type": "TextEncodeQwenImage21",
+      "_meta": {
+        "title": "文字編碼 Qwen Image 2.1",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:453": {
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      },
+      "class_type": "CLIPLoader",
+      "_meta": {
+        "title": "載入 CLIP",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:454": {
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      },
+      "class_type": "VAELoader",
+      "_meta": {
+        "title": "載入 VAE",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:456": {
+      "inputs": {
+        "width": [
+          "13",
+          0
+        ],
+        "height": [
+          "13",
+          1
+        ],
+        "batch_size": 1
+      },
+      "class_type": "EmptyLatentImage",
+      "_meta": {
+        "title": "空白潛在影像",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:457": {
+      "inputs": {
+        "samples": [
+          "459:458",
+          0
+        ],
+        "vae": [
+          "459:454",
+          0
+        ]
+      },
+      "class_type": "VAEDecode",
+      "_meta": {
+        "title": "VAE 解碼",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:458": {
+      "inputs": {
+        "seed": 447606998181262,
+        "steps": 25,
+        "cfg": 1,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "459:480",
+          0
+        ],
+        "positive": [
+          "459:452",
+          0
+        ],
+        "negative": [
+          "459:452",
+          1
+        ],
+        "latent_image": [
+          "459:456",
+          0
+        ]
+      },
+      "class_type": "KSampler",
+      "_meta": {
+        "title": "KSampler",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:471": {
+      "inputs": {
+        "prompt": "",
+        "max_length": 4096,
+        "sampling_mode": "on",
+        "sampling_mode.temperature": 1,
+        "sampling_mode.top_k": 20,
+        "sampling_mode.top_p": 0.95,
+        "sampling_mode.min_p": 0,
+        "sampling_mode.repetition_penalty": 1,
+        "sampling_mode.seed": 447606998181262,
+        "sampling_mode.presence_penalty": 1.5,
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "auto",
+        "clip": [
+          "459:473",
+          0
+        ],
+        "system_prompt": [
+          "459:475",
+          0
+        ]
+      },
+      "class_type": "TextGenerate",
+      "_meta": {
+        "title": "產生文字（已棄用）",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:472": {
+      "inputs": {
+        "source": [
+          "459:474",
+          0
+        ]
+      },
+      "class_type": "PreviewAny",
+      "_meta": {
+        "title": "預覽任意",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:473": {
+      "inputs": {
+        "clip_name": "qwen3.5_9b_qwen_image_2.1_pe_t2i.int8_convrot.safetensors",
+        "type": "stable_diffusion",
+        "device": "default"
+      },
+      "class_type": "CLIPLoader",
+      "_meta": {
+        "title": "載入 CLIP",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:474": {
+      "inputs": {
+        "switch": false,
+        "on_false": "",
+        "on_true": [
+          "459:471",
+          0
+        ]
+      },
+      "class_type": "ComfySwitchNode",
+      "_meta": {
+        "title": "切換",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:475": {
+      "inputs": {
+        "value": "# Image Prompt Rewriting Expert\nReturn one continuous English paragraph describing the image."
+      },
+      "class_type": "PrimitiveStringMultiline",
+      "_meta": {
+        "title": "Text (System Prompt)",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "459:480": {
+      "inputs": {
+        "device": "auto",
+        "dtype": "default",
+        "model": [
+          "459:451",
+          0
+        ]
+      },
+      "class_type": "QwenImage21Cache",
+      "_meta": {
+        "title": "Qwen Image 2.1 快取",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    }
+  };
+
+  // 內建 SkinTokens 3D 自動綁骨架工作流模板
+  const DEFAULT_SKINTOKENS_RIG_WORKFLOW = {
+    "1": {
+      "inputs": {
+        "model": "articulation (GRPO)"
+      },
+      "class_type": "SkinTokensLoader",
+      "_meta": {
+        "title": "SkinTokens Loader"
+      }
+    },
+    "2": {
+      "inputs": {
+        "model_file": "3d/mermaid_painted_00002_.glb",
+        "upload 3d model": null,
+        "upload extra resources": 1024,
+        "clear": null,
+        "image": {
+          "image": "",
+          "mask": "",
+          "normal": "",
+          "camera_info": {
+            "position": { "x": 4.29, "y": 4.25, "z": 4.30 },
+            "target": { "x": 0, "y": 0, "z": 0 },
+            "zoom": 1,
+            "cameraType": "perspective",
+            "quaternion": { "x": -0.2775, "y": 0.365, "z": 0.115, "w": 0.8812 },
+            "fov": 35,
+            "aspect": 1,
+            "near": 0.01,
+            "far": 10000,
+            "frustum": { "left": -5, "right": 5, "top": 5, "bottom": -5 }
+          },
+          "recording": "",
+          "model_3d_info": [
+            {
+              "position": { "x": 0, "y": 0, "z": 0 },
+              "quaternion": { "x": 0, "y": 0, "z": 0, "w": 1 },
+              "scale": { "x": 1, "y": 1, "z": 1 }
+            }
+          ]
+        },
+        "width": 1024,
+        "height": 1024
+      },
+      "class_type": "Load3D",
+      "_meta": {
+        "title": "載入 3D",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    },
+    "3": {
+      "inputs": {
+        "filename_prefix": "skintokens_rigged",
+        "relabel": false,
+        "convention": "Mixamo",
+        "relabel_fingers": true,
+        "clean_weights": true,
+        "use_transfer": true,
+        "use_postprocess": true,
+        "use_skeleton": false,
+        "top_k": 5,
+        "top_p": 0.95,
+        "temperature": 1,
+        "repetition_penalty": 2,
+        "num_beams": 10,
+        "model": [
+          "1",
+          0
+        ],
+        "mesh": [
+          "2",
+          6
+        ]
+      },
+      "class_type": "SkinTokensRig",
+      "_meta": {
+        "title": "SkinTokens Rig"
+      }
+    },
+    "4": {
+      "inputs": {
+        "viewport_state": {
+          "image": "",
+          "mask": "",
+          "normal": "",
+          "camera_info": {
+            "position": { "x": 1.47, "y": 6.60, "z": 14.80 },
+            "target": { "x": 0, "y": 0, "z": 0 },
+            "zoom": 1,
+            "cameraType": "perspective",
+            "quaternion": { "x": -0.207, "y": 0.0484, "z": 0.0103, "w": 0.9771 },
+            "fov": 35,
+            "aspect": 1,
+            "near": 0.01,
+            "far": 10000,
+            "frustum": { "left": -5, "right": 5, "top": 5, "bottom": -5 }
+          },
+          "recording": "",
+          "model_3d_info": []
+        },
+        "width": 1024,
+        "height": 1024,
+        "model_3d": [
+          "3",
+          0
+        ]
+      },
+      "class_type": "Preview3DAdvanced",
+      "_meta": {
+        "title": "3D 預覽（進階）",
+        "cnr_id": "comfy-core",
+        "ver": "0.46.2"
+      }
+    }
+  };
 
   const DEFAULT_PROFILES = {
     h3_r2v: {
@@ -1593,37 +2060,55 @@
       shortSub: '2D 文生圖',
       icon: '🎨',
       type: 'image',
-      promptNodeId: '',
-      promptField: 'text',
-      negNodeId: '',
-      negField: 'text',
-      sizeNodeId: '',
+      promptNodeId: '459:474',
+      promptField: 'on_false',
+      negNodeId: '459:452',
+      negField: 'negative_prompt',
+      sizeNodeId: '459:456',
       widthField: 'width',
       heightField: 'height',
-      stepsNodeId: '',
+      stepsNodeId: '459:458',
       stepsField: 'steps',
-      seedNodeId: '',
+      seedNodeId: '459:458',
       seedField: 'seed',
-      outputNodeId: '',
+      outputNodeId: '461',
       autoRemoveEmptyRefs: true,
       refSlots: []
     },
-    pixal3d_mv: {
-      id: 'pixal3d_mv',
-      name: 'Pixal3D',
-      shortSub: '多視角生 3D',
+    hunyuan3d_v21: {
+      id: 'hunyuan3d_v21',
+      name: 'Hunyuan3D',
+      shortSub: '單圖生 3D',
       icon: '🧊',
       type: '3d',
       promptNodeId: '',
       promptField: 'text',
       negNodeId: '',
       negField: 'text',
-      seedNodeId: '',
+      seedNodeId: '19:7',
       seedField: 'seed',
-      outputNodeId: '',
+      outputNodeId: '10',
       autoRemoveEmptyRefs: true,
       refSlots: [
-        { id: 'mv_sheet', label: '四視圖大圖 (2112×896)', nodeId: '', fieldName: 'image', mediaType: 'image' }
+        { id: 'hy3d_img', label: '輸入圖片 (自動去背)', nodeId: '2', fieldName: 'image', mediaType: 'image' }
+      ]
+    },
+    skintokens_rig: {
+      id: 'skintokens_rig',
+      name: '綁骨架',
+      shortSub: '3D 自動綁骨',
+      icon: '🦴',
+      type: 'rig',
+      promptNodeId: '',
+      promptField: 'text',
+      negNodeId: '',
+      negField: 'text',
+      seedNodeId: '',
+      seedField: 'seed',
+      outputNodeId: '4',
+      autoRemoveEmptyRefs: true,
+      refSlots: [
+        { id: 'rig_3d_model', label: '輸入 3D 模型 (.glb)', nodeId: '2', fieldName: 'model_file', mediaType: '3d' }
       ]
     }
   };
@@ -1640,8 +2125,6 @@
 
   // 暫存使用者於本次開啟時選擇的媒體檔案 { [slotId]: { file, previewUrl, isVideo, extLabel } }
   const selectedRefFiles = {};
-  // 3D 四視圖三條共用邊界的原始像素 X 座標：[split1, split2, split3]，null 代表等寬四分
-  let crop3dSplits = null;
 
   const clientId = 'h3_mobile_' + Math.random().toString(36).substring(2, 10);
   let ws = null;
@@ -1736,6 +2219,17 @@
     videoParamsGroup: $('videoParamsGroup'),
     imageParamsGroup: $('imageParamsGroup'),
     threeDParamsGroup: $('threeDParamsGroup'),
+    rigParamsGroup: $('rigParamsGroup'),
+    selectRigConvention: $('selectRigConvention'),
+    inputRigPrefix: $('inputRigPrefix'),
+    inputRigBeams: $('inputRigBeams'),
+    inputRigTemp: $('inputRigTemp'),
+    chkRigRelabel: $('chkRigRelabel'),
+    chkRigRelabelFingers: $('chkRigRelabelFingers'),
+    chkRigCleanWeights: $('chkRigCleanWeights'),
+    chkRigUseTransfer: $('chkRigUseTransfer'),
+    chkRigUsePostprocess: $('chkRigUsePostprocess'),
+    chkRigUseSkeleton: $('chkRigUseSkeleton'),
     turnaroundPrefixCard: $('turnaroundPrefixCard'),
     chkTurnaroundPrefix: $('chkTurnaroundPrefix'),
     turnaroundPrefixDesc: $('turnaroundPrefixDesc'),
@@ -1745,23 +2239,12 @@
     inputImgSteps: $('inputImgSteps'),
     inputImgWidth: $('inputImgWidth'),
     inputImgHeight: $('inputImgHeight'),
-    autoCrop3dCard: $('autoCrop3dCard'),
-    chkAutoCrop3d: $('chkAutoCrop3d'),
-    autoCrop3dDesc: $('autoCrop3dDesc'),
-    input3dCropW: $('input3dCropW'),
-    input3dCropH: $('input3dCropH'),
-    crop3dCalcHint: $('crop3dCalcHint'),
-    input3dViewOrder: $('input3dViewOrder'),
-    viewOrder3dHint: $('viewOrder3dHint'),
+
     input3dFaceCount: $('input3dFaceCount'),
-    select3dTexRes: $('select3dTexRes'),
-    select3dBakeRes: $('select3dBakeRes'),
-    crop3dEditorWrap: $('crop3dEditorWrap'),
-    btnReset3dCrops: $('btnReset3dCrops'),
-    crop3dStage: $('crop3dStage'),
-    crop3dPreviewImg: $('crop3dPreviewImg'),
-    crop3dOverlay: $('crop3dOverlay'),
-    crop3dCoordsList: $('crop3dCoordsList'),
+    select3dOctreeRes: $('select3dOctreeRes'),
+    input3dSteps: $('input3dSteps'),
+    input3dCfg: $('input3dCfg'),
+    input3dThreshold: $('input3dThreshold'),
 
     badgeDurationNode: $('badgeDurationNode'),
     rangeDuration: $('rangeDuration'),
@@ -1827,8 +2310,43 @@
       globalConfig = { ...structuredCloneFallback(DEFAULT_GLOBAL), ...savedGlobal };
       profiles = structuredCloneFallback(DEFAULT_PROFILES);
       for (const id of Object.keys(savedProfiles)) {
+        // 移除舊版 pixal3d_mv，改用新的 hunyuan3d_v21
+        if (id === 'pixal3d_mv') continue;
         profiles[id] = { ...(profiles[id] || {}), ...savedProfiles[id] };
       }
+      if (globalConfig.activeProfileId === 'pixal3d_mv') {
+        globalConfig.activeProfileId = 'hunyuan3d_v21';
+      }
+      // 自動修復舊版 Qwen 2.1 誤綁 System Prompt (459:475) 或缺漏節點的問題
+      if (profiles.qwen_t2i) {
+        const q = profiles.qwen_t2i;
+        if (!q.promptNodeId || q.promptNodeId === '459:475') {
+          q.promptNodeId = '459:474';
+          q.promptField = 'on_false';
+        }
+        if (!q.negNodeId) {
+          q.negNodeId = '459:452';
+          q.negField = 'negative_prompt';
+        }
+        if (!q.sizeNodeId) {
+          q.sizeNodeId = '459:456';
+          q.widthField = 'width';
+          q.heightField = 'height';
+        }
+        if (!q.stepsNodeId) {
+          q.stepsNodeId = '459:458';
+          q.stepsField = 'steps';
+        }
+        if (!q.seedNodeId) {
+          q.seedNodeId = '459:458';
+          q.seedField = 'seed';
+        }
+        if (!q.outputNodeId) {
+          q.outputNodeId = '461';
+        }
+      }
+      saveJsonStorage(STORAGE_KEYS.GLOBAL, globalConfig);
+      saveJsonStorage(STORAGE_KEYS.PROFILES, profiles);
     } else {
       globalConfig = structuredCloneFallback(DEFAULT_GLOBAL);
       profiles = structuredCloneFallback(DEFAULT_PROFILES);
@@ -1871,7 +2389,19 @@
   }
 
   function loadWorkflowForProfile(profileId) {
-    return loadJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + profileId, null);
+    const saved = loadJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + profileId, null);
+    if (saved) return saved;
+    const builtinMap = {
+      hunyuan3d_v21: DEFAULT_HUNYUAN3D_WORKFLOW,
+      qwen_t2i: DEFAULT_QWEN_T2I_WORKFLOW,
+      skintokens_rig: DEFAULT_SKINTOKENS_RIG_WORKFLOW
+    };
+    if (builtinMap[profileId]) {
+      const defWf = structuredCloneFallback(builtinMap[profileId]);
+      saveJsonStorage(STORAGE_KEYS.WORKFLOW_PREFIX + profileId, defWf);
+      return defWf;
+    }
+    return null;
   }
 
   function saveWorkflowForProfile(profileId, wf) {
@@ -1924,6 +2454,7 @@
     const isVideo = config.type === 'video';
     const isImage = config.type === 'image';
     const is3d = config.type === '3d';
+    const isRig = config.type === 'rig';
 
     el.brandTitle.textContent = `${config.icon} ${config.name}`;
     el.settingsPanelTitle.textContent = `⚙ ComfyUI 連線與 ${config.name} 節點設定`;
@@ -1939,15 +2470,21 @@
     el.videoParamsGroup.classList.toggle('hidden', !isVideo);
     el.imageParamsGroup.classList.toggle('hidden', !isImage);
     el.threeDParamsGroup.classList.toggle('hidden', !is3d);
+    el.rigParamsGroup.classList.toggle('hidden', !isRig);
 
     // 文生圖若未設任何參考槽位，隱藏 Reference 面板保持簡潔
     const hideRefs = isImage && (!config.refSlots || config.refSlots.length === 0);
     el.refUploadPanel.classList.toggle('hidden', hideRefs);
 
-    // 3D 多視角若無提示詞節點，隱藏提示詞輸入區
-    const hidePrompt = is3d && !config.promptNodeId;
+    // 3D / 綁骨架若無提示詞節點，隱藏提示詞輸入區
+    const hidePrompt = (is3d || isRig) && !config.promptNodeId;
     el.promptInputSection.classList.toggle('hidden', hidePrompt);
     el.noPromptHint.classList.toggle('hidden', !hidePrompt);
+    if (isRig) {
+      el.noPromptHint.textContent = '此工作流為 SkinTokens 3D 自動綁骨架（無需提示詞），上傳 3D 模型（.glb/.gltf/.obj）後即可自動生成含骨架權重的模型。';
+    } else if (is3d) {
+      el.noPromptHint.textContent = '此工作流未綁定提示詞節點（Hunyuan3D v2.1 單圖生 3D，內建 BiRefNet 自動去背），上傳圖片後即可直接生成 3D 模型。';
+    }
 
     if (isVideo) {
       el.inputPrompt.placeholder = '輸入中文或英文構想（例如：讓 Picture 1 的主角照著 Video 1 的動作在雨夜街頭轉身），再點下方 AI 轉寫...';
@@ -1957,10 +2494,13 @@
       el.inputPrompt.placeholder = '輸入 2D Q版角色或畫面描述（支援直接輸入中文，例如：2D日系遊戲Q版角色立繪，兩頭身，可愛魔法師少女，純白背景）...';
       el.btnAiOptimizePrompt.textContent = '✨ AI 優化 Qwen 提示詞';
       el.btnGenerate.textContent = '🎨 開始生成圖片';
+    } else if (isRig) {
+      el.inputPrompt.placeholder = '此工作流無需提示詞';
+      el.btnGenerate.textContent = '🦴 上傳模型並綁定骨架';
     } else {
       el.inputPrompt.placeholder = '選填：輸入 3D 生成輔助提示詞...';
       el.btnAiOptimizePrompt.textContent = '✨ AI 優化 3D 提示詞';
-      el.btnGenerate.textContent = '🧊 上傳多視角並生成 3D';
+      el.btnGenerate.textContent = '🧊 上傳圖片並生成 3D';
     }
   }
 
@@ -1977,7 +2517,6 @@
     populateSettingsUI();
     renderRefUploadCards();
     applyProfileModeUI();
-    updateAutoCrop3dUI();
     if (workflowTemplate) {
       syncControlsFromWorkflow(workflowTemplate);
     }
@@ -2040,6 +2579,10 @@
     if (file.type && file.type.startsWith('video/')) return true;
     return /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(file.name || '');
   }
+  function is3dModelFile(file) {
+    if (!file) return false;
+    return /\.(glb|gltf|obj|fbx|stl|ply)$/i.test(file.name || '');
+  }
 
   function getFileExtLabel(filename) {
     const m = String(filename || '').match(/\.([a-zA-Z0-9]+)$/);
@@ -2055,6 +2598,7 @@
 
     const imageNodes = [];
     const videoNodes = [];
+    const model3dNodes = [];
     let foundPrompt = false;
     let foundNeg = false;
     let foundSeed = false;
@@ -2078,6 +2622,10 @@
       }
       if (cls === 'VHS_LoadVideo') {
         videoNodes.push({ id, fieldName: 'video', title: rawTitle });
+        continue;
+      }
+      if (cls === 'Load3D') {
+        model3dNodes.push({ id, fieldName: 'model_file', title: rawTitle });
         continue;
       }
 
@@ -2111,7 +2659,14 @@
         }
       } else if (wfType === 'image') {
         const isNeg = title.includes('negative') || title.includes('neg');
-        if ((cls === 'CLIPTextEncode' || cls.includes('QwenImage') || cls === 'PrimitiveStringMultiline') && ('text' in inputs || 'prompt' in inputs || 'value' in inputs)) {
+        const isSystemPrompt = title.includes('system prompt') || title.includes('system_prompt');
+
+        if (cls === 'ComfySwitchNode' && typeof inputs.on_false === 'string' && !foundPrompt) {
+          el.cfgPromptNodeId.value = id;
+          el.cfgPromptField.value = 'on_false';
+          foundPrompt = true;
+          detected.push(`Prompt=${id}.on_false`);
+        } else if (!isSystemPrompt && (cls === 'CLIPTextEncode' || cls.includes('QwenImage') || cls === 'PrimitiveStringMultiline' || cls === 'TextGenerate') && ('text' in inputs || 'prompt' in inputs || 'value' in inputs)) {
           const fieldKey = 'prompt' in inputs ? 'prompt' : ('text' in inputs ? 'text' : 'value');
           if (typeof inputs[fieldKey] === 'string') {
             if (isNeg && !foundNeg) {
@@ -2127,7 +2682,13 @@
             }
           }
         }
-        if (!foundSize && typeof inputs.width === 'number' && typeof inputs.height === 'number') {
+        if (!foundNeg && typeof inputs.negative_prompt === 'string') {
+          el.cfgNegNodeId.value = id;
+          el.cfgNegField.value = 'negative_prompt';
+          foundNeg = true;
+          detected.push(`Neg=${id}.negative_prompt`);
+        }
+        if (!foundSize && (('width' in inputs && 'height' in inputs) && (cls.includes('LatentImage') || (typeof inputs.width === 'number' && typeof inputs.height === 'number')))) {
           el.cfgSizeNodeId.value = id;
           el.cfgWidthField.value = 'width';
           el.cfgHeightField.value = 'height';
@@ -2147,12 +2708,12 @@
           foundSeed = true;
           detected.push(`Seed=${id}.${seedKey}`);
         }
-        if (!foundOutput && (cls === 'SaveImage' || cls === 'PreviewImage')) {
+        if (!foundOutput && (cls === 'SaveImage' || cls === 'SaveImageAdvanced' || cls === 'PreviewImage')) {
           el.cfgOutputNodeId.value = id;
           foundOutput = true;
           detected.push(`Output=${id}`);
         }
-      } else if (wfType === '3d') {
+      } else if (wfType === '3d' || wfType === 'rig') {
         if (!foundSeed && (typeof inputs.noise_seed === 'number' || typeof inputs.seed === 'number')) {
           const seedKey = typeof inputs.noise_seed === 'number' ? 'noise_seed' : 'seed';
           el.cfgSeedNodeId.value = id;
@@ -2160,11 +2721,11 @@
           foundSeed = true;
           detected.push(`Seed=${id}.${seedKey}`);
         }
-        if (/SaveGLB|SaveMesh|Preview3D|Save3D|Export.*3D|Tripo|Hunyuan3D|Pixal3D|TRELLIS/i.test(cls)) {
+        if (/SaveGLB|SaveMesh|Preview3D|Save3D|Export.*3D|SkinTokensRig|Tripo|Hunyuan3D|TRELLIS/i.test(cls)) {
           el.cfgOutputNodeId.value = id;
           foundOutput = true;
           detected.push(`3DOutput=${id}`);
-        } else if (!foundOutput && cls === 'SaveImage') {
+        } else if (!foundOutput && (cls === 'SaveImage' || cls === 'SaveImageAdvanced')) {
           el.cfgOutputNodeId.value = id;
           detected.push(`ImgOutput=${id}`);
         }
@@ -2204,27 +2765,36 @@
       }
       config.refSlots = newSlots;
       renderRefSlotConfigs();
+    } else if (wfType === 'rig' && model3dNodes.length > 0) {
+      config.refSlots = model3dNodes.map((mN, i) => ({
+        id: 'rig_3d_' + mN.id,
+        label: mN.title ? `${mN.title} (.glb)` : `輸入 3D 模型 ${i + 1}`,
+        nodeId: mN.id,
+        fieldName: mN.fieldName,
+        mediaType: '3d'
+      }));
+      model3dNodes.forEach((mN, i) => detected.push(`3D${i + 1}=${mN.id}`));
+      renderRefSlotConfigs();
     } else if (wfType === '3d' && imageNodes.length > 0) {
       if (imageNodes.length === 1) {
         const imgN = imageNodes[0];
         config.refSlots = [{
-          id: 'mv_sheet_' + imgN.id,
-          label: imgN.title || '四視圖大圖 (2112×896)',
+          id: 'hy3d_img_' + imgN.id,
+          label: imgN.title || '輸入圖片 (自動去背)',
           nodeId: imgN.id,
           fieldName: imgN.fieldName,
           mediaType: 'image'
         }];
-        detected.push(`Sheet=${imgN.id}`);
+        detected.push(`Img=${imgN.id}`);
       } else {
-        const viewNames = ['Front 正面', 'Left 左側', 'Back 背面', 'Right 右側'];
         config.refSlots = imageNodes.map((imgN, i) => ({
-          id: 'mv_img_' + imgN.id,
-          label: imgN.title || `視角 ${i + 1} (${viewNames[i] || '多視角'})`,
+          id: 'hy3d_img_' + imgN.id,
+          label: imgN.title || `輸入圖片 ${i + 1}`,
           nodeId: imgN.id,
           fieldName: imgN.fieldName,
           mediaType: 'image'
         }));
-        imageNodes.forEach((imgN, i) => detected.push(`View${i + 1}=${imgN.id}`));
+        imageNodes.forEach((imgN, i) => detected.push(`Img${i + 1}=${imgN.id}`));
       }
       renderRefSlotConfigs();
     } else if (wfType === 'image') {
@@ -2282,6 +2852,10 @@
       'CFGGuider',
       'SaveVideo',
       'SaveImage',
+      'SaveImageAdvanced',
+      'SaveGLB',
+      'Preview3DAdvanced',
+      'SkinTokensRig',
       'VHS_VideoCombine',
       'CreateVideo'
     ]);
@@ -2376,206 +2950,19 @@
       : '目前：關閉（僅送出下方輸入框的原始提示詞）';
   }
 
-  const CROP3D_VIEW_META = [
-    { key: 'front', name: '正面 Front', short: '正面', color: '#f59e0b' },
-    { key: 'left', name: '左側 Left', short: '左側', color: '#3b82f6' },
-    { key: 'back', name: '背面 Back', short: '背面', color: '#22c55e' },
-    { key: 'right', name: '右側 Right', short: '右側', color: '#ec4899' }
-  ];
-
-  function parse3dViewOrder(rawStr) {
-    const clean = String(rawStr || '').replace(/\s+/g, '');
-    if (/^[1-4]{4}$/.test(clean) && new Set(clean.split('')).size === 4) {
-      return { valid: true, raw: clean, indices: clean.split('').map(ch => Number(ch) - 1) };
-    }
-    return { valid: false, raw: clean, indices: [0, 1, 2, 3] };
-  }
-
-  function get3dCropRects(totalW, totalH) {
-    const w = Math.max(64, parseInt(totalW, 10) || 2112);
-    const h = Math.max(64, parseInt(totalH, 10) || 896);
-    const minW = Math.max(16, Math.floor(w * 0.04));
-
-    let s1, s2, s3;
-    if (Array.isArray(crop3dSplits) && crop3dSplits.length === 3) {
-      s1 = Math.max(minW, Math.min(w - minW * 3, Math.round(crop3dSplits[0])));
-      s2 = Math.max(s1 + minW, Math.min(w - minW * 2, Math.round(crop3dSplits[1])));
-      s3 = Math.max(s2 + minW, Math.min(w - minW, Math.round(crop3dSplits[2])));
-    } else {
-      const q = Math.floor(w / 4);
-      s1 = q;
-      s2 = q * 2;
-      s3 = q * 3;
-    }
-
-    return [
-      { ...CROP3D_VIEW_META[0], x: 0, y: 0, width: s1, height: h },
-      { ...CROP3D_VIEW_META[1], x: s1, y: 0, width: s2 - s1, height: h },
-      { ...CROP3D_VIEW_META[2], x: s2, y: 0, width: s3 - s2, height: h },
-      { ...CROP3D_VIEW_META[3], x: s3, y: 0, width: w - s3, height: h }
-    ];
-  }
-
-  function init3dCropOverlayDOM() {
-    if (!el.crop3dOverlay || el.crop3dOverlay.dataset.ready === '1') return;
-    el.crop3dOverlay.innerHTML = '';
-
-    for (let i = 0; i < 4; i++) {
-      const meta = CROP3D_VIEW_META[i];
-      const box = document.createElement('div');
-      box.className = 'crop3d-box';
-      box.dataset.boxIdx = String(i);
-      box.style.setProperty('--box-color', meta.color);
-      box.style.background = `${meta.color}1a`;
-      box.innerHTML = `<span class="crop3d-box-label">${meta.short}</span>`;
-      el.crop3dOverlay.appendChild(box);
-    }
-
-    for (let i = 0; i < 3; i++) {
-      const div = document.createElement('div');
-      div.className = 'crop3d-divider';
-      div.dataset.dividerIdx = String(i);
-      div.innerHTML = '<span class="crop3d-divider-knob">⇄</span>';
-
-      div.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        div.setPointerCapture(e.pointerId);
-        div.classList.add('dragging');
-
-        const totalW = Math.max(64, parseInt(el.input3dCropW.value, 10) || 2112);
-        const totalH = Math.max(64, parseInt(el.input3dCropH.value, 10) || 896);
-        const rects = get3dCropRects(totalW, totalH);
-        if (!Array.isArray(crop3dSplits) || crop3dSplits.length !== 3) {
-          crop3dSplits = [rects[1].x, rects[2].x, rects[3].x];
-        }
-
-        const idx = Number(div.dataset.dividerIdx);
-        const minW = Math.max(16, Math.floor(totalW * 0.04));
-
-        const onMove = (ev) => {
-          const stageRect = el.crop3dStage.getBoundingClientRect();
-          if (stageRect.width <= 0) return;
-          const ratio = (ev.clientX - stageRect.left) / stageRect.width;
-          let px = Math.round(ratio * totalW);
-          const minBound = idx === 0 ? minW : crop3dSplits[idx - 1] + minW;
-          const maxBound = idx === 2 ? totalW - minW : crop3dSplits[idx + 1] - minW;
-          px = Math.max(minBound, Math.min(maxBound, px));
-          crop3dSplits[idx] = px;
-          updateAutoCrop3dUI();
-        };
-
-        const onUp = () => {
-          div.classList.remove('dragging');
-          div.removeEventListener('pointermove', onMove);
-          div.removeEventListener('pointerup', onUp);
-          div.removeEventListener('pointercancel', onUp);
-        };
-
-        div.addEventListener('pointermove', onMove);
-        div.addEventListener('pointerup', onUp);
-        div.addEventListener('pointercancel', onUp);
-      });
-
-      el.crop3dOverlay.appendChild(div);
-    }
-
-    el.crop3dOverlay.dataset.ready = '1';
-  }
-
-  function getSelected3dPreviewImage() {
-    if (config.type !== '3d') return null;
-    for (const slot of (config.refSlots || [])) {
-      const picked = selectedRefFiles[getSlotFileKey(slot.id)];
-      if (picked && !picked.isVideo) return picked;
-    }
-    return null;
-  }
-
-  function updateAutoCrop3dUI() {
-    const enabled = el.chkAutoCrop3d.checked;
-    el.autoCrop3dCard.classList.toggle('active', enabled);
-    el.autoCrop3dDesc.textContent = enabled
-      ? '目前：開啟（依下方尺寸與共用邊自動覆寫 4 顆裁切節點）'
-      : '目前：關閉（沿用 API JSON 內原本的裁切座標）';
-
-    const w = Math.max(64, parseInt(el.input3dCropW.value, 10) || 2112);
-    const h = Math.max(64, parseInt(el.input3dCropH.value, 10) || 896);
-    const rects = get3dCropRects(w, h);
-    const orderInfo = parse3dViewOrder(el.input3dViewOrder?.value);
-
-    if (el.viewOrder3dHint) {
-      if (orderInfo.valid) {
-        const idx = orderInfo.indices;
-        el.viewOrder3dHint.style.color = '';
-        el.viewOrder3dHint.textContent = `正=格${idx[0] + 1}｜左=格${idx[1] + 1}｜背=格${idx[2] + 1}｜右=格${idx[3] + 1}（1234=原順序，1432=左右交換）`;
-      } else {
-        el.viewOrder3dHint.style.color = 'var(--red)';
-        el.viewOrder3dHint.textContent = '⚠ 請輸入 1~4 不重複的四位數字（目前暫以 1234 預覽）';
-      }
-    }
-
-    const summaryStr = CROP3D_VIEW_META.map((meta, viewIdx) => {
-      const boxIdx = orderInfo.indices[viewIdx];
-      const r = rects[boxIdx];
-      return `${meta.short}(格${boxIdx + 1}):${r.width}×${r.height}(x=${r.x})`;
-    }).join('｜');
-    el.crop3dCalcHint.textContent = `目前裁切：${summaryStr}`;
-
-    const picked = getSelected3dPreviewImage();
-    if (picked && el.crop3dEditorWrap) {
-      el.crop3dEditorWrap.classList.remove('hidden');
-      if (el.crop3dPreviewImg.getAttribute('src') !== picked.previewUrl) {
-        el.crop3dPreviewImg.src = picked.previewUrl;
-      }
-      init3dCropOverlayDOM();
-
-      const boxes = el.crop3dOverlay.querySelectorAll('.crop3d-box');
-      rects.forEach((r, boxIdx) => {
-        const box = boxes[boxIdx];
-        if (!box) return;
-        const viewIdx = orderInfo.indices.indexOf(boxIdx);
-        const meta = CROP3D_VIEW_META[viewIdx] || CROP3D_VIEW_META[boxIdx];
-        box.style.left = `${(r.x / w) * 100}%`;
-        box.style.width = `${(r.width / w) * 100}%`;
-        box.style.setProperty('--box-color', meta.color);
-        box.style.background = `${meta.color}1a`;
-        const lbl = box.querySelector('.crop3d-box-label');
-        if (lbl) lbl.textContent = `格${boxIdx + 1}→${meta.short}`;
-      });
-
-      const dividers = el.crop3dOverlay.querySelectorAll('.crop3d-divider');
-      for (let i = 0; i < 3; i++) {
-        if (dividers[i]) {
-          dividers[i].style.left = `${(rects[i + 1].x / w) * 100}%`;
-        }
-      }
-
-      el.crop3dCoordsList.innerHTML = CROP3D_VIEW_META.map((meta, viewIdx) => {
-        const boxIdx = orderInfo.indices[viewIdx];
-        const r = rects[boxIdx];
-        return `
-        <div class="crop3d-coord-card" style="--box-color:${meta.color};">
-          <div class="crop3d-coord-title">${meta.name}（格${boxIdx + 1}）</div>
-          <div class="crop3d-coord-vals">X: ${r.x} · Y: ${r.y}<br>寬: ${r.width} · 高: ${r.height}</div>
-        </div>
-      `;
-      }).join('');
-    } else if (el.crop3dEditorWrap) {
-      el.crop3dEditorWrap.classList.add('hidden');
-      el.crop3dPreviewImg.removeAttribute('src');
-    }
-  }
-
-  function apply3dMeshAndResOverrides(workflow) {
+  function apply3dParamsOverrides(workflow) {
     const applied = [];
     const faceCount = parseInt(el.input3dFaceCount?.value, 10);
-    const texRes = parseInt(el.select3dTexRes?.value, 10);
-    const bakeRes = parseInt(el.select3dBakeRes?.value, 10);
+    const octreeRes = parseInt(el.select3dOctreeRes?.value, 10);
+    const steps = parseInt(el.input3dSteps?.value, 10);
+    const cfg = parseFloat(el.input3dCfg?.value);
+    const threshold = parseFloat(el.input3dThreshold?.value);
 
+    // 1. DecimateMesh (目標三角面數)
     if (!Number.isNaN(faceCount) && faceCount > 0) {
       let decimateId = null;
-      if (workflow['186']?.class_type === 'DecimateMesh' && workflow['186']?.inputs) {
-        decimateId = '186';
+      if (workflow['22']?.class_type === 'DecimateMesh' && workflow['22']?.inputs) {
+        decimateId = '22';
       } else {
         for (const [id, node] of Object.entries(workflow)) {
           if (node?.class_type === 'DecimateMesh' && node?.inputs && 'target_face_count' in node.inputs) {
@@ -2590,119 +2977,113 @@
       }
     }
 
-    if (!Number.isNaN(texRes) && texRes > 0) {
-      let texNodeId = null;
-      if (workflow['288']?.inputs && typeof workflow['288'].inputs.value === 'number') {
-        texNodeId = '288';
+    // 2. KSampler (steps & cfg)
+    let samplerId = null;
+    if (workflow['19:7']?.class_type === 'KSampler' && workflow['19:7']?.inputs) {
+      samplerId = '19:7';
+    } else {
+      for (const [id, node] of Object.entries(workflow)) {
+        if (node?.class_type === 'KSampler' && node?.inputs) {
+          samplerId = id;
+          break;
+        }
+      }
+    }
+    if (samplerId) {
+      if (!Number.isNaN(steps) && steps > 0) {
+        workflow[samplerId].inputs.steps = steps;
+        applied.push(`Steps(#${samplerId})=${steps}`);
+      }
+      if (!Number.isNaN(cfg) && cfg > 0) {
+        workflow[samplerId].inputs.cfg = cfg;
+        applied.push(`CFG(#${samplerId})=${cfg}`);
+      }
+    }
+
+    // 3. VAEDecodeHunyuan3D (octree_resolution)
+    if (!Number.isNaN(octreeRes) && octreeRes > 0) {
+      let vaeId = null;
+      if (workflow['19:8']?.class_type === 'VAEDecodeHunyuan3D' && workflow['19:8']?.inputs) {
+        vaeId = '19:8';
       } else {
         for (const [id, node] of Object.entries(workflow)) {
-          const title = (node?._meta?.title || '').toLowerCase();
-          if (node?.class_type === 'PrimitiveInt' && title.includes('texture') && typeof node?.inputs?.value === 'number') {
-            texNodeId = id;
+          if (node?.class_type === 'VAEDecodeHunyuan3D' && node?.inputs && 'octree_resolution' in node.inputs) {
+            vaeId = id;
             break;
           }
         }
       }
-      if (texNodeId) {
-        workflow[texNodeId].inputs.value = texRes;
-        applied.push(`主貼圖(#${texNodeId})=${texRes}`);
+      if (vaeId) {
+        workflow[vaeId].inputs.octree_resolution = octreeRes;
+        applied.push(`Octree(#${vaeId})=${octreeRes}`);
       }
     }
 
-    if (!Number.isNaN(bakeRes) && bakeRes > 0) {
-      for (const [id, node] of Object.entries(workflow)) {
-        if ((node?.class_type === 'BakeNormalMapFromMesh' || node?.class_type === 'BakeAmbientOcclusion') && typeof node?.inputs?.resolution === 'number') {
-          node.inputs.resolution = bakeRes;
-          applied.push(`${node.class_type === 'BakeNormalMapFromMesh' ? '法線' : 'AO'}(#${id})=${bakeRes}`);
+    // 4. VoxelToMesh (threshold)
+    if (!Number.isNaN(threshold) && threshold > 0) {
+      let voxelId = null;
+      if (workflow['19:9']?.class_type === 'VoxelToMesh' && workflow['19:9']?.inputs) {
+        voxelId = '19:9';
+      } else {
+        for (const [id, node] of Object.entries(workflow)) {
+          if (node?.class_type === 'VoxelToMesh' && node?.inputs && 'threshold' in node.inputs) {
+            voxelId = id;
+            break;
+          }
         }
+      }
+      if (voxelId) {
+        workflow[voxelId].inputs.threshold = threshold;
+        applied.push(`Threshold(#${voxelId})=${threshold}`);
       }
     }
 
     return applied;
   }
-
-  function apply3dFourSliceCrops(workflow, totalW, totalH) {
-    const cropMap = new Map();
-    for (const [id, node] of Object.entries(workflow)) {
-      const inputs = node?.inputs;
-      if (!inputs) continue;
-      const target = (inputs.crop_region && typeof inputs.crop_region === 'object') ? inputs.crop_region : inputs;
-      if (
-        typeof target.x === 'number' &&
-        typeof target.y === 'number' &&
-        typeof target.width === 'number' &&
-        typeof target.height === 'number'
-      ) {
-        cropMap.set(String(id), { id: String(id), target, origX: target.x });
-      }
-    }
-    if (cropMap.size === 0) return [];
-
-    // 優先從 Pixal3DMultiViewConditioning 往回追蹤 front / left / back / right 對應的裁切節點
-    const ordered = [];
-    const findUpstreamCrop = (startId, visited = new Set()) => {
-      const sid = String(startId);
-      if (visited.has(sid)) return null;
-      visited.add(sid);
-      if (cropMap.has(sid)) return cropMap.get(sid);
-      const node = workflow[sid];
-      if (!node?.inputs) return null;
-      for (const val of Object.values(node.inputs)) {
-        if (Array.isArray(val) && val.length >= 2) {
-          const found = findUpstreamCrop(val[0], visited);
-          if (found) return found;
+  function applyRigParamsOverrides(workflow) {
+    const applied = [];
+    let rigId = null;
+    if (workflow['3']?.class_type === 'SkinTokensRig' && workflow['3']?.inputs) {
+      rigId = '3';
+    } else {
+      for (const [id, node] of Object.entries(workflow)) {
+        if (node?.class_type === 'SkinTokensRig' && node?.inputs) {
+          rigId = id;
+          break;
         }
       }
-      return null;
-    };
+    }
+    if (!rigId) return applied;
 
-    const mvNode = Object.values(workflow).find(n => n?.class_type === 'Pixal3DMultiViewConditioning');
-    if (mvNode?.inputs) {
-      ['front', 'left', 'back', 'right'].forEach(viewKey => {
-        const link = mvNode.inputs[viewKey];
-        if (Array.isArray(link) && link.length >= 2) {
-          const found = findUpstreamCrop(link[0]);
-          if (found && !ordered.includes(found)) {
-            ordered.push(found);
-          }
-        }
-      });
+    const inp = workflow[rigId].inputs;
+    const conv = el.selectRigConvention?.value;
+    if (conv) {
+      inp.convention = conv;
+      applied.push(`規範=${conv}`);
+    }
+    const prefix = el.inputRigPrefix?.value.trim();
+    if (prefix) {
+      inp.filename_prefix = prefix;
+      applied.push(`前綴=${prefix}`);
+    }
+    const beams = parseInt(el.inputRigBeams?.value, 10);
+    if (!Number.isNaN(beams) && beams > 0) {
+      inp.num_beams = beams;
+      applied.push(`Beams=${beams}`);
+    }
+    const temp = parseFloat(el.inputRigTemp?.value);
+    if (!Number.isNaN(temp) && temp > 0) {
+      inp.temperature = temp;
+      applied.push(`Temp=${temp}`);
     }
 
-    // 若非標準四視角節點，則退回依原 X 座標排序
-    const finalList = ordered.length > 0
-      ? ordered
-      : Array.from(cropMap.values()).sort((a, b) => a.origX - b.origX);
-
-    const rects = get3dCropRects(totalW, totalH);
-    const orderInfo = parse3dViewOrder(el.input3dViewOrder?.value);
-    const count = finalList.length;
-
-    if (count === 4) {
-      finalList.forEach((item, viewIdx) => {
-        const boxIdx = orderInfo.indices[viewIdx];
-        const r = rects[boxIdx];
-        item.target.x = r.x;
-        item.target.y = r.y;
-        item.target.width = r.width;
-        item.target.height = r.height;
-      });
-      return finalList.map((item, viewIdx) => {
-        const boxIdx = orderInfo.indices[viewIdx];
-        const r = rects[boxIdx];
-        return `${CROP3D_VIEW_META[viewIdx].short}#${item.id}←格${boxIdx + 1}(x=${r.x},w=${r.width},h=${r.height})`;
-      });
-    }
-
-    const sliceW = Math.floor(totalW / count);
-    finalList.forEach((item, idx) => {
-      item.target.x = idx * sliceW;
-      item.target.y = 0;
-      item.target.width = sliceW;
-      item.target.height = totalH;
-    });
-
-    return finalList.map((item, idx) => `#${item.id}(x=${idx * sliceW},w=${sliceW},h=${totalH})`);
+    inp.relabel = Boolean(el.chkRigRelabel?.checked);
+    inp.relabel_fingers = Boolean(el.chkRigRelabelFingers?.checked);
+    inp.clean_weights = Boolean(el.chkRigCleanWeights?.checked);
+    inp.use_transfer = Boolean(el.chkRigUseTransfer?.checked);
+    inp.use_postprocess = Boolean(el.chkRigUsePostprocess?.checked);
+    inp.use_skeleton = Boolean(el.chkRigUseSkeleton?.checked);
+    return applied;
   }
 
   function syncControlsFromWorkflow(wf) {
@@ -2723,6 +3104,67 @@
       if (config.stepsNodeId && wf[config.stepsNodeId]?.inputs) {
         const st = wf[config.stepsNodeId].inputs[config.stepsField || 'steps'];
         if (typeof st === 'number') el.inputImgSteps.value = st;
+      }
+    }
+    if (config.type === '3d') {
+      const decimateNode = wf['22']?.class_type === 'DecimateMesh'
+        ? wf['22']
+        : Object.values(wf).find(n => n?.class_type === 'DecimateMesh');
+      if (typeof decimateNode?.inputs?.target_face_count === 'number') {
+        el.input3dFaceCount.value = decimateNode.inputs.target_face_count;
+      }
+
+      const samplerNode = wf['19:7']?.class_type === 'KSampler'
+        ? wf['19:7']
+        : Object.values(wf).find(n => n?.class_type === 'KSampler');
+      if (typeof samplerNode?.inputs?.steps === 'number') {
+        el.input3dSteps.value = samplerNode.inputs.steps;
+      }
+      if (typeof samplerNode?.inputs?.cfg === 'number') {
+        el.input3dCfg.value = samplerNode.inputs.cfg;
+      }
+
+      const vaeNode = wf['19:8']?.class_type === 'VAEDecodeHunyuan3D'
+        ? wf['19:8']
+        : Object.values(wf).find(n => n?.class_type === 'VAEDecodeHunyuan3D');
+      if (typeof vaeNode?.inputs?.octree_resolution === 'number') {
+        const valStr = String(vaeNode.inputs.octree_resolution);
+        const exists = Array.from(el.select3dOctreeRes.options).some(opt => opt.value === valStr);
+        if (exists) el.select3dOctreeRes.value = valStr;
+      }
+
+      const voxelNode = wf['19:9']?.class_type === 'VoxelToMesh'
+        ? wf['19:9']
+        : Object.values(wf).find(n => n?.class_type === 'VoxelToMesh');
+      if (typeof voxelNode?.inputs?.threshold === 'number') {
+        el.input3dThreshold.value = voxelNode.inputs.threshold;
+      }
+    }
+    if (config.type === 'rig') {
+      const rigNode = wf['3']?.class_type === 'SkinTokensRig'
+        ? wf['3']
+        : Object.values(wf).find(n => n?.class_type === 'SkinTokensRig');
+      if (rigNode?.inputs) {
+        const inp = rigNode.inputs;
+        if (inp.convention) {
+          const exists = Array.from(el.selectRigConvention.options).some(opt => opt.value === inp.convention);
+          if (!exists) {
+            const opt = document.createElement('option');
+            opt.value = inp.convention;
+            opt.textContent = inp.convention;
+            el.selectRigConvention.appendChild(opt);
+          }
+          el.selectRigConvention.value = inp.convention;
+        }
+        if (typeof inp.filename_prefix === 'string') el.inputRigPrefix.value = inp.filename_prefix;
+        if (typeof inp.num_beams === 'number') el.inputRigBeams.value = inp.num_beams;
+        if (typeof inp.temperature === 'number') el.inputRigTemp.value = inp.temperature;
+        if (typeof inp.relabel === 'boolean') el.chkRigRelabel.checked = inp.relabel;
+        if (typeof inp.relabel_fingers === 'boolean') el.chkRigRelabelFingers.checked = inp.relabel_fingers;
+        if (typeof inp.clean_weights === 'boolean') el.chkRigCleanWeights.checked = inp.clean_weights;
+        if (typeof inp.use_transfer === 'boolean') el.chkRigUseTransfer.checked = inp.use_transfer;
+        if (typeof inp.use_postprocess === 'boolean') el.chkRigUsePostprocess.checked = inp.use_postprocess;
+        if (typeof inp.use_skeleton === 'boolean') el.chkRigUseSkeleton.checked = inp.use_skeleton;
       }
     }
   }
@@ -2792,7 +3234,7 @@
           </div>
           <div>
             <label>節點 ID</label>
-            <input type="text" class="mono slot-node" data-idx="${idx}" value="${escapeHtml(slot.nodeId)}" placeholder="例: 137" />
+            <input type="text" class="mono slot-node" data-idx="${idx}" value="${escapeHtml(slot.nodeId)}" placeholder="例: 2" />
           </div>
           <div>
             <label>欄位名</label>
@@ -2804,6 +3246,7 @@
             <option value="auto" ${(!slot.mediaType || slot.mediaType === 'auto') ? 'selected' : ''}>格式：圖片或影片</option>
             <option value="image" ${slot.mediaType === 'image' ? 'selected' : ''}>格式：僅限圖片</option>
             <option value="video" ${slot.mediaType === 'video' ? 'selected' : ''}>格式：僅限影片</option>
+            <option value="3d" ${slot.mediaType === '3d' ? 'selected' : ''}>格式：僅限 3D 模型</option>
           </select>
           <button type="button" class="btn-sm btn-danger btn-del-slot" data-idx="${idx}">刪除此槽位</button>
         </div>
@@ -2884,9 +3327,14 @@
         statusLine = defaultFileInJson ? `沿用預設檔：${escapeHtml(defaultFileInJson)}` : '尚未選擇檔案';
       }
 
-      let thumbHtml = '無預覽';
+      let thumbHtml = slot.mediaType === '3d' ? '🧊 3D' : '無預覽';
       if (selected) {
-        if (selected.isVideo) {
+        if (selected.is3d) {
+          thumbHtml = `
+            <span style="font-size:28px; line-height:1;">🧊</span>
+            <span class="media-type-pill">${escapeHtml(selected.extLabel)}</span>
+          `;
+        } else if (selected.isVideo) {
           thumbHtml = `
             <video src="${selected.previewUrl}" muted playsinline loop autoplay
               onerror="this.style.display='none'; this.parentElement.insertAdjacentHTML('beforeend', '<span>🎬 ${escapeHtml(selected.extLabel)}</span>');">
@@ -2901,13 +3349,17 @@
         }
       }
 
-      const acceptAttr = slot.mediaType === 'image'
-        ? 'image/*'
-        : (slot.mediaType === 'video' ? 'video/mp4,video/quicktime,video/webm,video/*' : 'image/*,video/mp4,video/quicktime,video/webm,video/*');
+      const acceptAttr = slot.mediaType === '3d'
+        ? '.glb,.gltf,.obj,.fbx,.stl,.ply,model/gltf-binary,model/gltf+json'
+        : (slot.mediaType === 'image'
+          ? 'image/*'
+          : (slot.mediaType === 'video' ? 'video/mp4,video/quicktime,video/webm,video/*' : 'image/*,video/mp4,video/quicktime,video/webm,video/*'));
 
-      const pickBtnLabel = slot.mediaType === 'video'
-        ? '🎬 選擇影片'
-        : (slot.mediaType === 'image' ? '📷 選擇圖片' : '📂 選圖 / 影片');
+      const pickBtnLabel = slot.mediaType === '3d'
+        ? '🧊 選擇 3D 模型'
+        : (slot.mediaType === 'video'
+          ? '🎬 選擇影片'
+          : (slot.mediaType === 'image' ? '📷 選擇圖片' : '📂 選圖 / 影片'));
 
       card.innerHTML = `
         <div class="ref-thumb">${thumbHtml}</div>
@@ -2932,12 +3384,14 @@
           URL.revokeObjectURL(selectedRefFiles[slotKey].previewUrl);
         }
         const isVid = isVideoFile(file);
+        const is3d = slot.mediaType === '3d' || is3dModelFile(file);
         const extLabel = getFileExtLabel(file.name);
-        const previewUrl = URL.createObjectURL(file);
+        const previewUrl = is3d ? '' : URL.createObjectURL(file);
         const entry = {
           file,
           previewUrl,
           isVideo: isVid,
+          is3d,
           extLabel,
           width: null,
           height: null
@@ -2946,10 +3400,11 @@
         const sizeLabel = file.size >= 1024 * 1024
           ? `${(file.size / (1024 * 1024)).toFixed(2)} MB`
           : `${Math.round(file.size / 1024)} KB`;
-        log(`已選擇${isVid ? '參考影片' : '參考圖'} [${slot.label}]: ${file.name} (${sizeLabel})`);
+        const pickedLabel = is3d ? '3D 模型' : (isVid ? '參考影片' : '參考圖');
+        log(`已選擇${pickedLabel} [${slot.label}]: ${file.name} (${sizeLabel})`);
         renderRefUploadCards();
 
-        if (!isVid) {
+        if (!isVid && !is3d) {
           const probeImg = new Image();
           probeImg.onload = () => {
             if (selectedRefFiles[slotKey] !== entry) return;
@@ -2958,15 +3413,7 @@
             if (natW > 0 && natH > 0) {
               entry.width = natW;
               entry.height = natH;
-              if (config.type === '3d') {
-                el.input3dCropW.value = natW;
-                el.input3dCropH.value = natH;
-                crop3dSplits = null;
-                updateAutoCrop3dUI();
-                log(`已自動讀取圖片真實尺寸：${natW} × ${natH}，並載入四視圖裁切預覽。`);
-              } else {
-                log(`圖片尺寸 [${slot.label}]: ${natW} × ${natH}`);
-              }
+              log(`圖片尺寸 [${slot.label}]: ${natW} × ${natH}`);
               renderRefUploadCards();
             }
           };
@@ -2982,10 +3429,6 @@
           }
           delete selectedRefFiles[slotKey];
           renderRefUploadCards();
-          if (config.type === '3d') {
-            crop3dSplits = null;
-            updateAutoCrop3dUI();
-          }
         });
       }
 
@@ -3023,6 +3466,7 @@
     el.nodeScannerBox.classList.remove('hidden');
     log(`掃描完成：共列出 ${entries.length} 個節點。`);
   }
+
   // ==================== Gemini 模型選單同步 ====================
   function syncGeminiModelUI(modelId, saveNow = false, skipTextInput = false) {
     const cleanModel = (modelId || 'gemini-3.5-flash-lite').trim() || 'gemini-3.5-flash-lite';
@@ -3194,12 +3638,15 @@
     }
   }
 
-  async function uploadReferenceMedia(file) {
+  async function uploadReferenceMedia(file, subfolder = '') {
     const baseUrl = getBaseUrl();
     const formData = new FormData();
     formData.append('image', file);
     formData.append('type', 'input');
     formData.append('overwrite', 'true');
+    if (subfolder) {
+      formData.append('subfolder', subfolder);
+    }
 
     const res = await fetch(`${baseUrl}/upload/image`, {
       method: 'POST',
@@ -3213,6 +3660,17 @@
 
     const data = await res.json();
     return data.subfolder ? `${data.subfolder}/${data.name}` : data.name;
+  }
+  async function ensureLoad3dDummyImage() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 4;
+    canvas.height = 4;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(0, 0, 0, 1)';
+    ctx.fillRect(0, 0, 4, 4);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    const dummyFile = new File([blob], '_load3d_dummy.png', { type: 'image/png' });
+    return await uploadReferenceMedia(dummyFile);
   }
 
   async function submitGeneration() {
@@ -3231,7 +3689,7 @@
     const promptText = el.inputPrompt.value.trim();
     const payloadWorkflow = structuredCloneFallback(workflowTemplate);
 
-    // 1. 注入正向提示詞（有設定節點 ID 時才注入；3D 多視角若無提示詞節點則自動略過）
+    // 1. 注入正向提示詞（有設定節點 ID 時才注入；3D 若無提示詞節點則自動略過）
     let finalPromptText = promptText;
     if (config.type === 'image' && el.chkTurnaroundPrefix.checked && promptText) {
       if (!promptText.includes('角色設定四視圖')) {
@@ -3239,8 +3697,9 @@
       }
     }
 
+    const isPromptOptional = config.type === '3d' || config.type === 'rig';
     if (config.promptNodeId) {
-      if (!finalPromptText && config.type !== '3d') {
+      if (!finalPromptText && !isPromptOptional) {
         alert('請輸入提示詞。');
         return;
       }
@@ -3250,8 +3709,12 @@
       }
       if (finalPromptText) {
         payloadWorkflow[config.promptNodeId].inputs[config.promptField || 'text'] = finalPromptText;
+        // Qwen 2.1 若同時存在 ComfySwitchNode(459:474) 與 TextGenerate(459:471)，雙邊同步寫入確保不漏覆蓋
+        if (config.type === 'image' && payloadWorkflow['459:471']?.class_type === 'TextGenerate' && payloadWorkflow['459:471']?.inputs) {
+          payloadWorkflow['459:471'].inputs.prompt = finalPromptText;
+        }
       }
-    } else if (config.type !== '3d') {
+    } else if (!isPromptOptional) {
       alert('請先設定「正向提示詞 節點 ID」（可點擊設定中的「⚡ 自動偵測節點」）。');
       el.settingsPanel.classList.remove('hidden');
       return;
@@ -3295,37 +3758,25 @@
         payloadWorkflow[config.stepsNodeId].inputs[config.stepsField || 'steps'] = imgSteps;
       }
       paramLogSummary = `解析度=${imgW}x${imgH} | 四視圖前綴=${el.chkTurnaroundPrefix.checked ? 'ON' : 'OFF'}` + (config.stepsNodeId && imgSteps ? ` | Steps=${imgSteps}` : '');
-    } else {
-      const parts = [];
-      const qualityApplied = apply3dMeshAndResOverrides(payloadWorkflow);
-      if (qualityApplied.length > 0) {
-        log(`已套用 3D 輸出品質參數：${qualityApplied.join(', ')}`);
-        parts.push(qualityApplied.join(' | '));
-      }
-
-      if (el.chkAutoCrop3d.checked) {
-        const orderInfo = parse3dViewOrder(el.input3dViewOrder?.value);
-        if (!orderInfo.valid) {
-          alert('視角輸出順序格式錯誤，請輸入 1~4 不重複的四位數字（例如 1234、1432、1243）。');
-          el.input3dViewOrder?.focus();
-          return;
-        }
-        const cropW = parseInt(el.input3dCropW.value, 10) || 2112;
-        const cropH = parseInt(el.input3dCropH.value, 10) || 896;
-        const updatedCrops = apply3dFourSliceCrops(payloadWorkflow, cropW, cropH);
-        if (updatedCrops.length > 0) {
-          log(`已自動套用 ${updatedCrops.length} 組四視圖裁切 [順序=${orderInfo.raw}]：${updatedCrops.join(', ')}`);
-          parts.push(`四視圖裁切(${cropW}×${cropH}, 順序=${orderInfo.raw})`);
-        } else {
-          parts.push('3D多視角（未偵測到裁切節點）');
-        }
+    } else if (config.type === 'rig') {
+      const appliedRig = applyRigParamsOverrides(payloadWorkflow);
+      if (appliedRig.length > 0) {
+        log(`已套用 SkinTokens 綁骨架參數：${appliedRig.join(', ')}`);
+        paramLogSummary = appliedRig.join(' | ');
       } else {
-        parts.push('3D多視角（沿用模板裁切）');
+        paramLogSummary = 'SkinTokens 預設綁骨架參數';
       }
-      paramLogSummary = parts.join(' | ');
+    } else {
+      const applied3d = apply3dParamsOverrides(payloadWorkflow);
+      if (applied3d.length > 0) {
+        log(`已套用 Hunyuan3D 參數：${applied3d.join(', ')}`);
+        paramLogSummary = applied3d.join(' | ');
+      } else {
+        paramLogSummary = 'Hunyuan3D v2.1 預設參數';
+      }
     }
 
-    // 6. 注入 Seed（節點 129）
+    // 6. 注入 Seed
     let seedVal = '-';
     if (config.seedNodeId && payloadWorkflow[config.seedNodeId]?.inputs) {
       if (el.chkRandomSeed.checked) {
@@ -3335,7 +3786,10 @@
         seedVal = parseInt(el.inputSeed.value, 10);
         if (Number.isNaN(seedVal)) seedVal = Math.floor(Math.random() * 4294967295);
       }
-      payloadWorkflow[config.seedNodeId].inputs[config.seedField || 'noise_seed'] = seedVal;
+      payloadWorkflow[config.seedNodeId].inputs[config.seedField || 'seed'] = seedVal;
+      if (config.type === 'image' && payloadWorkflow['459:471']?.inputs && 'sampling_mode.seed' in payloadWorkflow['459:471'].inputs) {
+        payloadWorkflow['459:471'].inputs['sampling_mode.seed'] = seedVal;
+      }
     }
 
     el.btnGenerate.disabled = true;
@@ -3344,10 +3798,10 @@
     try {
       const autoRemove = el.chkAutoRemoveEmpty.checked;
       const unselectedNodeIds = [];
-      if (config.type === '3d' && autoRemove && (config.refSlots || []).length > 0) {
+      if ((config.type === '3d' || config.type === 'rig') && autoRemove && (config.refSlots || []).length > 0) {
         const hasAnySelected = config.refSlots.some(s => Boolean(selectedRefFiles[getSlotFileKey(s.id)]));
         if (!hasAnySelected) {
-          throw new Error('請先選擇要生成 3D 模型的四視圖或參考圖片！');
+          throw new Error(config.type === 'rig' ? '請先選擇要綁定骨架的 3D 模型（.glb）！' : '請先選擇要生成 3D 模型的輸入圖片！');
         }
       }
 
@@ -3369,11 +3823,13 @@
           throw new Error(`在 JSON 中找不到參考槽位節點 ID: ${slot.nodeId}`);
         }
 
-        const kindText = picked.isVideo ? '參考影片' : '參考圖';
+        const is3dUpload = Boolean(picked.is3d || slot.mediaType === '3d');
+        const kindText = is3dUpload ? '3D 模型' : (picked.isVideo ? '參考影片' : '參考圖');
+        const targetSubfolder = is3dUpload ? '3d' : '';
         setProgress(`正在上傳${kindText}：${slot.label}...`, null, true);
-        log(`上傳${kindText} [${slot.label}] -> ${baseUrl}/upload/image`);
-        const serverFilename = await uploadReferenceMedia(picked.file);
-        const targetField = slot.fieldName || (picked.isVideo ? 'file' : 'image');
+        log(`上傳${kindText} [${slot.label}] -> ${baseUrl}/upload/image${targetSubfolder ? ` (subfolder=${targetSubfolder})` : ''}`);
+        const serverFilename = await uploadReferenceMedia(picked.file, targetSubfolder);
+        const targetField = slot.fieldName || (is3dUpload ? 'model_file' : (picked.isVideo ? 'file' : 'image'));
         payloadWorkflow[slot.nodeId].inputs[targetField] = serverFilename;
         log(`上傳成功！節點 ${slot.nodeId}.${targetField} = "${serverFilename}"`);
       }
@@ -3382,6 +3838,20 @@
       if (unselectedNodeIds.length > 0) {
         const prunedAll = pruneUnselectedReferenceNodes(payloadWorkflow, unselectedNodeIds);
         log(`已自動移除未選檔參考節點（含連帶轉接節點）：${prunedAll.join(', ')}`);
+      }
+      // 8.2 Load3D 節點防呆：補上有效佔位圖，避免 image.image 為空字串時去開啟整個 input 資料夾報 Errno 13
+      const load3dNodes = Object.entries(payloadWorkflow).filter(
+        ([, node]) => node?.class_type === 'Load3D' && node?.inputs?.image && typeof node.inputs.image === 'object'
+      );
+      if (load3dNodes.length > 0) {
+        setProgress('正在準備 Load3D 佔位圖...', null, true);
+        const dummyImgName = await ensureLoad3dDummyImage();
+        for (const [nid, node] of load3dNodes) {
+          node.inputs.image.image = dummyImgName;
+          node.inputs.image.mask = dummyImgName;
+          node.inputs.image.normal = dummyImgName;
+          log(`已補齊 Load3D 節點 #${nid} 佔位圖：${dummyImgName}`);
+        }
       }
 
       // 8.5 輸出音軌開關（僅影片模式套用）
@@ -3433,9 +3903,12 @@
       }
 
       const promptId = resData.prompt_id;
+      const fallbackJobText = config.type === 'rig'
+        ? `[${config.name}] 3D 自動綁骨架任務`
+        : `[${config.name}] 單圖生 3D 任務`;
       activeJob = {
         promptId,
-        promptText: promptText || `[${config.name}] 多視角生成任務`,
+        promptText: promptText || fallbackJobText,
         profileId: activeProfileId,
         profileName: config.name,
         profileType: config.type,
@@ -3530,7 +4003,7 @@
     }
   }
 
-  // ==================== 輪詢與影片擷取 ====================
+  // ==================== 輪詢與結果擷取 ====================
   function startPollingHistory(promptId) {
     stopPolling();
     pollTimer = setInterval(() => {
@@ -3621,29 +4094,47 @@
     }
 
     const foundItems = [];
+    const pushStringPath = (rawStr) => {
+      let cleaned = String(rawStr || '').trim();
+      let folderType = 'output';
+      const tagMatch = cleaned.match(/\s+\[(output|temp|input)\]$/i);
+      if (tagMatch) {
+        folderType = tagMatch[1].toLowerCase();
+        cleaned = cleaned.slice(0, tagMatch.index).trim();
+      }
+      const kind = classifyMediaExt(cleaned);
+      if (kind) {
+        const parts = cleaned.replace(/\\/g, '/').split('/');
+        const filename = parts.pop();
+        const subfolder = parts.join('/');
+        foundItems.push({ filename, subfolder, type: folderType, mediaKind: kind });
+      }
+    };
+
     for (const out of candidateNodes) {
       if (!out || typeof out !== 'object') continue;
       for (const [key, val] of Object.entries(out)) {
+        if (typeof val === 'string') {
+          pushStringPath(val);
+          continue;
+        }
         if (!Array.isArray(val)) continue;
-        for (const item of val) {
+        const flatList = val.flat ? val.flat(2) : val;
+        for (const item of flatList) {
           if (item && typeof item === 'object' && item.filename) {
             const kind = classifyMediaExt(item.filename) || (key === 'videos' || key === 'gifs' ? 'video' : (key === 'images' ? 'image' : '3d'));
             foundItems.push({ ...item, mediaKind: kind });
+          } else if (item && typeof item === 'object' && (typeof item.file === 'string' || typeof item.path === 'string')) {
+            pushStringPath(item.file || item.path);
           } else if (typeof item === 'string') {
-            const kind = classifyMediaExt(item);
-            if (kind) {
-              const parts = item.replace(/\\/g, '/').split('/');
-              const filename = parts.pop();
-              const subfolder = parts.join('/');
-              foundItems.push({ filename, subfolder, type: 'output', mediaKind: kind });
-            }
+            pushStringPath(item);
           }
         }
       }
     }
 
     if (!foundItems.length) return null;
-    const priority = preferredType === '3d'
+    const priority = (preferredType === '3d' || preferredType === 'rig')
       ? ['3d', 'image', 'video']
       : (preferredType === 'image' ? ['image', 'video', '3d'] : ['video', 'image', '3d']);
 
@@ -3975,18 +4466,6 @@
   el.chkLightning.addEventListener('change', updateLightningUI);
   el.chkOutputAudio.addEventListener('change', updateOutputAudioUI);
   el.chkTurnaroundPrefix.addEventListener('change', updateTurnaroundPrefixUI);
-  el.chkAutoCrop3d.addEventListener('change', updateAutoCrop3dUI);
-  el.input3dCropW.addEventListener('input', () => {
-    crop3dSplits = null;
-    updateAutoCrop3dUI();
-  });
-  el.input3dCropH.addEventListener('input', updateAutoCrop3dUI);
-  el.input3dViewOrder.addEventListener('input', updateAutoCrop3dUI);
-  el.btnReset3dCrops.addEventListener('click', () => {
-    crop3dSplits = null;
-    updateAutoCrop3dUI();
-    log('已重置四視圖裁切框為等寬四分。');
-  });
 
   // 帶入 JSON 內預設提示詞
   el.btnLoadTemplatePrompt.addEventListener('click', () => {
@@ -4321,14 +4800,12 @@
     updateLightningUI();
     updateOutputAudioUI();
     updateTurnaroundPrefixUI();
-    init3dCropOverlayDOM();
-    updateAutoCrop3dUI();
 
     if (workflowTemplate) {
       syncControlsFromWorkflow(workflowTemplate);
     }
 
-    if (config.baseUrl && workflowTemplate && (config.promptNodeId || config.type === '3d')) {
+    if (config.baseUrl && workflowTemplate && (config.promptNodeId || config.type === '3d' || config.type === 'rig')) {
       el.settingsPanel.classList.add('hidden');
       testConnection();
     }
