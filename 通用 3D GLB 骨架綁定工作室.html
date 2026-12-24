@@ -324,6 +324,75 @@
         <div class="w-28 h-2.5 rounded-full" style="background: linear-gradient(90deg, #1d4ed8 0%, #10b981 35%, #facc15 70%, #ef4444 100%);"></div>
         <span class="text-red-400">1.0</span>
       </div>
+      <!-- Blender-style 3D UV Face Sets Painting Floating Panel -->
+      <div id="faceset-panel" class="hidden absolute top-2.5 left-2.5 z-20 w-64 sm:w-72 glass-panel rounded-xl border border-emerald-500/40 shadow-2xl p-3 space-y-2.5 text-xs max-h-[calc(100%-3rem)] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-700/80 pb-2">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span class="font-bold text-emerald-300">3D 分區塗色 (Face Sets)</span>
+          </div>
+          <button id="btn-fs-exit" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">返回 UV</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1 text-[11px]">
+          <button id="btn-fs-tool-brush" class="py-1 rounded-md font-medium bg-emerald-600 text-white transition">🖌️ 塗色</button>
+          <button id="btn-fs-tool-fill" class="py-1 rounded-md font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🪣 填色</button>
+          <button id="btn-fs-tool-orbit" class="py-1 rounded-md font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition">🔄 旋轉</button>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-slate-400">選擇部位色塊</span>
+            <button id="btn-fs-add-set" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] transition">+ 新增部位</button>
+          </div>
+          <div id="fs-palette-list" class="grid grid-cols-2 gap-1"></div>
+        </div>
+
+        <div class="space-y-1.5 pt-1 border-t border-slate-800">
+          <div>
+            <div class="flex justify-between text-[11px] mb-0.5">
+              <span class="text-slate-400">筆刷半徑</span>
+              <span id="val-fs-brush-size" class="font-mono text-cyan-400">0.12</span>
+            </div>
+            <input id="slider-fs-brush-size" type="range" min="0.02" max="0.50" step="0.01" value="0.12" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+              <input id="chk-fs-front-only" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-emerald-500 focus:ring-0" />
+              只塗正面
+            </label>
+            <label class="flex items-center gap-1.5 text-cyan-300 cursor-pointer">
+              <input id="chk-fs-sym-x" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-cyan-500 focus:ring-0" />
+              X 軸對稱
+            </label>
+          </div>
+          <div class="flex items-center justify-between text-[11px]">
+            <label class="flex items-center gap-1.5 text-amber-300 cursor-pointer">
+              <input id="chk-fs-show-seams" type="checkbox" checked class="rounded bg-slate-800 border-slate-600 text-amber-500 focus:ring-0" />
+              顯示 Seam 切縫線
+            </label>
+            <div class="flex gap-1">
+              <button id="btn-fs-undo" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] transition">↶ 復原</button>
+              <button id="btn-fs-clear" class="px-1.5 py-0.5 rounded bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 text-[10px] transition">清空</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-1.5 pt-1 border-t border-slate-800">
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="text-slate-400">展開方式</span>
+            <select id="select-fs-unwrap-method" class="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-[11px] text-slate-200 focus:outline-none">
+              <option value="auto">智慧展開 (自動切縫+鬆弛)</option>
+              <option value="frontback">前後雙面切開 (Front/Back)</option>
+              <option value="planar">最佳法線平面投影</option>
+              <option value="cylinder">圓柱展開 (背面切縫)</option>
+            </select>
+          </div>
+          <button id="btn-fs-unwrap-now" class="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white text-xs font-bold shadow-lg shadow-emerald-500/20 transition">
+            ⚡ 依分區色塊拆解 UV 並排版
+          </button>
+        </div>
+      </div>
 
       <!-- 3D Canvas Container -->
       <div id="viewport-container" class="flex-1 w-full h-full relative overflow-hidden">
@@ -617,6 +686,21 @@
 
     <!-- Right UV Tools Sidebar -->
     <aside class="w-76 sm:w-80 shrink-0 bg-slate-900/90 border-l border-slate-800 flex flex-col min-h-0 overflow-y-auto p-3.5 space-y-4">
+      <div class="space-y-2.5 pb-3 border-b border-slate-800">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">3D 分區拆解 (Blender Face Sets)</h2>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">推薦</span>
+        </div>
+        <button id="btn-uv-open-faceset" class="w-full py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold shadow transition">
+          🎨 進入 3D 視口塗色分區 (Face Sets)
+        </button>
+        <button id="btn-uv-unwrap-faceset" class="w-full py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition">
+          ⚡ 依已塗分區重新拆解並 Pack Islands
+        </button>
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+          仿 Blender Sculpt Face Sets：在 3D 模型上直接用筆刷將頭髮、臉、身體、貝殼、魚尾塗成不同色塊，自動沿邊界切 Seam、鬆弛展開並依面積排版。
+        </p>
+      </div>
       <div class="space-y-2.5 pb-3 border-b border-slate-800">
         <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">6 面投影拆解 (Box Projection)</h2>
         <div>
@@ -2872,6 +2956,9 @@
       if ((newMode === 'uv' || newMode === 'texture') && state.paintMode) {
         setPaintMode(false);
       }
+      if (typeof faceSetState !== 'undefined' && faceSetState.active && !faceSetState._entering) {
+        exitFaceSetMode(false);
+      }
 
       state.mode = newMode;
       state.activeAnim = null;
@@ -3903,6 +3990,10 @@
       pointerDownPos = { x: e.clientX, y: e.clientY };
       lastPaintClientX = e.clientX;
       lastPaintClientY = e.clientY;
+      if (typeof faceSetState !== 'undefined' && faceSetState.active) {
+        handleFaceSetPointerDown(e);
+        return;
+      }
       if (state.paintMode && state.isBound && e.button === 0) {
         const rect = renderer.domElement.getBoundingClientRect();
         pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -3930,12 +4021,20 @@
     renderer.domElement.addEventListener('pointermove', (e) => {
       lastPaintClientX = e.clientX;
       lastPaintClientY = e.clientY;
+      if (typeof faceSetState !== 'undefined' && faceSetState.active) {
+        handleFaceSetPointerMove(e);
+        return;
+      }
       if (state.paintMode && state.isBound) {
         paintAtPointer(e.clientX, e.clientY);
       }
     });
 
     renderer.domElement.addEventListener('pointercancel', () => {
+      if (typeof faceSetState !== 'undefined' && faceSetState.active) {
+        handleFaceSetPointerUp();
+        return;
+      }
       if (isPaintHoldPending || isPaintingStroke) {
         cancelPaintHold();
         isPaintingStroke = false;
@@ -3947,6 +4046,10 @@
     });
 
     renderer.domElement.addEventListener('pointerup', (e) => {
+      if (typeof faceSetState !== 'undefined' && faceSetState.active) {
+        handleFaceSetPointerUp();
+        return;
+      }
       if (isPaintingStroke) {
         cancelPaintHold();
         isPaintingStroke = false;
@@ -4751,35 +4854,66 @@
       const uvAttr = geom.attributes.uv;
       const indexAttr = geom.index;
 
-      // Draw UV Wireframe triangles
-      uvCtx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
+      // Draw UV Wireframe triangles (colored by Face Sets if available)
+      const triFaceSets = (typeof faceSetState !== 'undefined') ? faceSetState.uvTriFaceSetByGeom.get(geom) : null;
+      const triTotal = indexAttr ? Math.floor(indexAttr.count / 3) : Math.floor(uvAttr.count / 3);
       uvCtx.lineWidth = 1;
-      uvCtx.beginPath();
-      if (indexAttr) {
-        const idxArr = indexAttr.array;
-        for (let i = 0; i < idxArr.length; i += 3) {
-          const a = idxArr[i], b = idxArr[i + 1], c = idxArr[i + 2];
-          const pa = uvToScreen(uvAttr.getX(a), uvAttr.getY(a), flipYFalse, m);
-          const pb = uvToScreen(uvAttr.getX(b), uvAttr.getY(b), flipYFalse, m);
-          const pc = uvToScreen(uvAttr.getX(c), uvAttr.getY(c), flipYFalse, m);
-          uvCtx.moveTo(pa.x, pa.y);
-          uvCtx.lineTo(pb.x, pb.y);
-          uvCtx.lineTo(pc.x, pc.y);
-          uvCtx.lineTo(pa.x, pa.y);
+      if (triFaceSets && triFaceSets.length === triTotal) {
+        const bySet = new Map();
+        for (let t = 0; t < triTotal; t++) {
+          const sid = triFaceSets[t];
+          let arr = bySet.get(sid);
+          if (!arr) { arr = []; bySet.set(sid, arr); }
+          arr.push(t);
+        }
+        for (const [sid, list] of bySet.entries()) {
+          const def = faceSetState.palette.find((p) => p.id === sid);
+          uvCtx.strokeStyle = def ? def.color : 'rgba(56, 189, 248, 0.58)';
+          uvCtx.beginPath();
+          for (let k = 0; k < list.length; k++) {
+            const t = list[k];
+            const a = indexAttr ? indexAttr.array[t * 3] : t * 3;
+            const b = indexAttr ? indexAttr.array[t * 3 + 1] : t * 3 + 1;
+            const c = indexAttr ? indexAttr.array[t * 3 + 2] : t * 3 + 2;
+            const pa = uvToScreen(uvAttr.getX(a), uvAttr.getY(a), flipYFalse, m);
+            const pb = uvToScreen(uvAttr.getX(b), uvAttr.getY(b), flipYFalse, m);
+            const pc = uvToScreen(uvAttr.getX(c), uvAttr.getY(c), flipYFalse, m);
+            uvCtx.moveTo(pa.x, pa.y);
+            uvCtx.lineTo(pb.x, pb.y);
+            uvCtx.lineTo(pc.x, pc.y);
+            uvCtx.lineTo(pa.x, pa.y);
+          }
+          uvCtx.stroke();
         }
       } else {
-        for (let i = 0; i < uvAttr.count; i += 3) {
-          if (i + 2 >= uvAttr.count) break;
-          const pa = uvToScreen(uvAttr.getX(i), uvAttr.getY(i), flipYFalse, m);
-          const pb = uvToScreen(uvAttr.getX(i + 1), uvAttr.getY(i + 1), flipYFalse, m);
-          const pc = uvToScreen(uvAttr.getX(i + 2), uvAttr.getY(i + 2), flipYFalse, m);
-          uvCtx.moveTo(pa.x, pa.y);
-          uvCtx.lineTo(pb.x, pb.y);
-          uvCtx.lineTo(pc.x, pc.y);
-          uvCtx.lineTo(pa.x, pa.y);
+        uvCtx.strokeStyle = 'rgba(56, 189, 248, 0.58)';
+        uvCtx.beginPath();
+        if (indexAttr) {
+          const idxArr = indexAttr.array;
+          for (let i = 0; i < idxArr.length; i += 3) {
+            const a = idxArr[i], b = idxArr[i + 1], c = idxArr[i + 2];
+            const pa = uvToScreen(uvAttr.getX(a), uvAttr.getY(a), flipYFalse, m);
+            const pb = uvToScreen(uvAttr.getX(b), uvAttr.getY(b), flipYFalse, m);
+            const pc = uvToScreen(uvAttr.getX(c), uvAttr.getY(c), flipYFalse, m);
+            uvCtx.moveTo(pa.x, pa.y);
+            uvCtx.lineTo(pb.x, pb.y);
+            uvCtx.lineTo(pc.x, pc.y);
+            uvCtx.lineTo(pa.x, pa.y);
+          }
+        } else {
+          for (let i = 0; i < uvAttr.count; i += 3) {
+            if (i + 2 >= uvAttr.count) break;
+            const pa = uvToScreen(uvAttr.getX(i), uvAttr.getY(i), flipYFalse, m);
+            const pb = uvToScreen(uvAttr.getX(i + 1), uvAttr.getY(i + 1), flipYFalse, m);
+            const pc = uvToScreen(uvAttr.getX(i + 2), uvAttr.getY(i + 2), flipYFalse, m);
+            uvCtx.moveTo(pa.x, pa.y);
+            uvCtx.lineTo(pb.x, pb.y);
+            uvCtx.lineTo(pc.x, pc.y);
+            uvCtx.lineTo(pa.x, pa.y);
+          }
         }
+        uvCtx.stroke();
       }
-      uvCtx.stroke();
 
       // Draw UV Vertices
       if (uvState.showVerts) {
@@ -5284,6 +5418,979 @@
     new ResizeObserver(() => {
       if (state.mode === 'uv') drawUVCanvas();
     }).observe(uvCanvasWrap);
+    // -------------------------------------------------------------------------
+    // BLENDER-STYLE 3D FACE SETS PAINTING & SEAM UV UNWRAP + PACK ISLANDS
+    // -------------------------------------------------------------------------
+    const faceSetState = {
+      active: false,
+      _entering: false,
+      targetMesh: null,
+      overlayMesh: null,
+      seamLines: null,
+      triCount: 0,
+      triCenters: null,
+      triNormals: null,
+      triAdj: null,
+      sharedEdges: null,
+      posIds: null,
+      faceSetsByGeom: new WeakMap(),
+      uvTriFaceSetByGeom: new WeakMap(),
+      palette: [
+        { id: 0, name: '未分區', color: '#64748b' },
+        { id: 1, name: '頭髮', color: '#f43f5e' },
+        { id: 2, name: '臉', color: '#fbbf24' },
+        { id: 3, name: '身體', color: '#38bdf8' },
+        { id: 4, name: '貝殼', color: '#a855f7' },
+        { id: 5, name: '魚尾巴', color: '#10b981' },
+      ],
+      activeSetId: 1,
+      tool: 'brush', // 'brush' | 'fill' | 'orbit'
+      brushSize: 0.12,
+      frontFaceOnly: true,
+      symmetryX: true,
+      showSeams: true,
+      unwrapMethod: 'auto', // 'auto' | 'frontback' | 'planar' | 'cylinder'
+      relaxIters: 8,
+      isBrushing: false,
+      strokeDirty: false,
+      undoStack: [],
+      prevShowRig: true,
+      prevDisplayMode: 'xray',
+    };
+
+    const _fsColorTmp = new THREE.Color();
+    const _fsHitPos = new THREE.Vector3();
+    const _fsHitNormal = new THREE.Vector3();
+    const _fsInvWorldMat = new THREE.Matrix4();
+    const _fsNormalMatInv = new THREE.Matrix3();
+
+    function getFaceSetColor(setId, targetColor) {
+      const entry = faceSetState.palette.find((p) => p.id === setId) || faceSetState.palette[0];
+      targetColor.set(entry.color);
+      return targetColor;
+    }
+
+    function getOrCreateFaceSetArray(geom) {
+      const idxAttr = geom.index;
+      const posAttr = geom.attributes.position;
+      const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+      let arr = faceSetState.faceSetsByGeom.get(geom);
+      if (!arr || arr.length !== triCount) {
+        arr = new Int16Array(triCount);
+        faceSetState.faceSetsByGeom.set(geom, arr);
+      }
+      return arr;
+    }
+
+    function renderFaceSetPaletteUI() {
+      const listEl = document.getElementById('fs-palette-list');
+      if (!listEl) return;
+      listEl.innerHTML = '';
+      for (const item of faceSetState.palette) {
+        const isSel = item.id === faceSetState.activeSetId;
+        const btn = document.createElement('button');
+        btn.className = `flex items-center gap-1.5 px-2 py-1 rounded-lg border text-left text-[11px] transition ${
+          isSel
+            ? 'bg-slate-800 border-white text-white font-semibold shadow'
+            : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:bg-slate-800/80'
+        }`;
+        btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${item.color}"></span><span class="truncate">${item.name}</span>`;
+        btn.addEventListener('click', () => {
+          faceSetState.activeSetId = item.id;
+          renderFaceSetPaletteUI();
+        });
+        listEl.appendChild(btn);
+      }
+    }
+
+    function setFaceSetTool(tool) {
+      faceSetState.tool = tool;
+      const map = {
+        brush: document.getElementById('btn-fs-tool-brush'),
+        fill: document.getElementById('btn-fs-tool-fill'),
+        orbit: document.getElementById('btn-fs-tool-orbit'),
+      };
+      for (const [k, el] of Object.entries(map)) {
+        if (!el) continue;
+        el.className = k === tool
+          ? 'py-1 rounded-md font-medium bg-emerald-600 text-white transition'
+          : 'py-1 rounded-md font-medium bg-slate-800 text-slate-300 hover:bg-slate-700 transition';
+      }
+      orbitControls.enabled = true;
+      if (tool === 'orbit') brushCursorMesh.visible = false;
+    }
+
+    function disposeFaceSetVisuals() {
+      if (faceSetState.overlayMesh) {
+        scene.remove(faceSetState.overlayMesh);
+        faceSetState.overlayMesh.geometry.dispose();
+        faceSetState.overlayMesh.material.dispose();
+        faceSetState.overlayMesh = null;
+      }
+      if (faceSetState.seamLines) {
+        scene.remove(faceSetState.seamLines);
+        faceSetState.seamLines.geometry.dispose();
+        faceSetState.seamLines.material.dispose();
+        faceSetState.seamLines = null;
+      }
+      brushCursorMesh.visible = false;
+    }
+
+    function buildFaceSetMeshCache(mesh) {
+      disposeFaceSetVisuals();
+      const geom = mesh.geometry;
+      const posAttr = geom.attributes.position;
+      const idxAttr = geom.index;
+      const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+      const faceSets = getOrCreateFaceSetArray(geom);
+
+      // Spatial position welding ID so adjacency works even on non-indexed meshes
+      const posCount = posAttr.count;
+      const posIds = new Int32Array(posCount);
+      const spatialMap = new Map();
+      let nextSpatialId = 0;
+      for (let i = 0; i < posCount; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 1e4)}_${Math.round(posAttr.getY(i) * 1e4)}_${Math.round(posAttr.getZ(i) * 1e4)}`;
+        let sid = spatialMap.get(key);
+        if (sid === undefined) {
+          sid = nextSpatialId++;
+          spatialMap.set(key, sid);
+        }
+        posIds[i] = sid;
+      }
+
+      const triCenters = new Float32Array(triCount * 3);
+      const triNormals = new Float32Array(triCount * 3);
+      const overlayPos = new Float32Array(triCount * 9);
+      const overlayCol = new Float32Array(triCount * 9);
+      const triAdj = Array.from({ length: triCount }, () => []);
+      const edgeMap = new Map();
+      const sharedEdges = [];
+
+      const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+      const ab = new THREE.Vector3(), ac = new THREE.Vector3(), fn = new THREE.Vector3();
+
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+
+        va.fromBufferAttribute(posAttr, i0);
+        vb.fromBufferAttribute(posAttr, i1);
+        vc.fromBufferAttribute(posAttr, i2);
+
+        const t3 = t * 3;
+        triCenters[t3] = (va.x + vb.x + vc.x) / 3;
+        triCenters[t3 + 1] = (va.y + vb.y + vc.y) / 3;
+        triCenters[t3 + 2] = (va.z + vb.z + vc.z) / 3;
+
+        ab.subVectors(vb, va);
+        ac.subVectors(vc, va);
+        fn.crossVectors(ab, ac).normalize();
+        triNormals[t3] = fn.x;
+        triNormals[t3 + 1] = fn.y;
+        triNormals[t3 + 2] = fn.z;
+
+        const base = t * 9;
+        overlayPos[base] = va.x; overlayPos[base + 1] = va.y; overlayPos[base + 2] = va.z;
+        overlayPos[base + 3] = vb.x; overlayPos[base + 4] = vb.y; overlayPos[base + 5] = vb.z;
+        overlayPos[base + 6] = vc.x; overlayPos[base + 7] = vc.y; overlayPos[base + 8] = vc.z;
+
+        getFaceSetColor(faceSets[t], _fsColorTmp);
+        for (let c = 0; c < 3; c++) {
+          overlayCol[base + c * 3] = _fsColorTmp.r;
+          overlayCol[base + c * 3 + 1] = _fsColorTmp.g;
+          overlayCol[base + c * 3 + 2] = _fsColorTmp.b;
+        }
+
+        const corners = [i0, i1, i2];
+        for (let e = 0; e < 3; e++) {
+          const uOrig = corners[e];
+          const vOrig = corners[(e + 1) % 3];
+          const pu = posIds[uOrig];
+          const pv = posIds[vOrig];
+          const eKey = pu < pv ? (pu * 1048576 + pv) : (pv * 1048576 + pu);
+          const prev = edgeMap.get(eKey);
+          if (prev === undefined) {
+            edgeMap.set(eKey, [t, uOrig, vOrig]);
+          } else {
+            const tOther = prev[0];
+            triAdj[t].push(tOther);
+            triAdj[tOther].push(t);
+            sharedEdges.push([t, tOther, uOrig, vOrig]);
+          }
+        }
+      }
+
+      const ovGeom = new THREE.BufferGeometry();
+      ovGeom.setAttribute('position', new THREE.BufferAttribute(overlayPos, 3));
+      ovGeom.setAttribute('color', new THREE.BufferAttribute(overlayCol, 3));
+      ovGeom.computeVertexNormals();
+
+      const ovMat = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      });
+
+      mesh.updateMatrixWorld(true);
+      const ovMesh = new THREE.Mesh(ovGeom, ovMat);
+      ovMesh.name = 'FaceSetOverlayMesh';
+      ovMesh.matrixAutoUpdate = false;
+      ovMesh.matrix.copy(mesh.matrixWorld);
+      ovMesh.matrixWorld.copy(mesh.matrixWorld);
+      scene.add(ovMesh);
+
+      faceSetState.targetMesh = mesh;
+      faceSetState.overlayMesh = ovMesh;
+      faceSetState.triCount = triCount;
+      faceSetState.triCenters = triCenters;
+      faceSetState.triNormals = triNormals;
+      faceSetState.triAdj = triAdj;
+      faceSetState.sharedEdges = sharedEdges;
+      faceSetState.posIds = posIds;
+
+      updateFaceSetSeamLines();
+    }
+
+    function syncFaceSetOverlayColors() {
+      if (!faceSetState.overlayMesh || !faceSetState.targetMesh) return;
+      const faceSets = getOrCreateFaceSetArray(faceSetState.targetMesh.geometry);
+      const colAttr = faceSetState.overlayMesh.geometry.attributes.color;
+      const arr = colAttr.array;
+      for (let t = 0; t < faceSetState.triCount; t++) {
+        getFaceSetColor(faceSets[t], _fsColorTmp);
+        const base = t * 9;
+        for (let c = 0; c < 3; c++) {
+          arr[base + c * 3] = _fsColorTmp.r;
+          arr[base + c * 3 + 1] = _fsColorTmp.g;
+          arr[base + c * 3 + 2] = _fsColorTmp.b;
+        }
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    function updateFaceSetSeamLines() {
+      if (faceSetState.seamLines) {
+        scene.remove(faceSetState.seamLines);
+        faceSetState.seamLines.geometry.dispose();
+        faceSetState.seamLines.material.dispose();
+        faceSetState.seamLines = null;
+      }
+      if (!faceSetState.showSeams || !faceSetState.targetMesh || !faceSetState.sharedEdges) return;
+      const mesh = faceSetState.targetMesh;
+      const posAttr = mesh.geometry.attributes.position;
+      const faceSets = getOrCreateFaceSetArray(mesh.geometry);
+      const pts = [];
+
+      for (let i = 0; i < faceSetState.sharedEdges.length; i++) {
+        const [t0, t1, u, v] = faceSetState.sharedEdges[i];
+        if (faceSets[t0] !== faceSets[t1]) {
+          pts.push(
+            posAttr.getX(u), posAttr.getY(u), posAttr.getZ(u),
+            posAttr.getX(v), posAttr.getY(v), posAttr.getZ(v)
+          );
+        }
+      }
+      if (pts.length === 0) return;
+
+      const lineGeom = new THREE.BufferGeometry();
+      lineGeom.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xfb923c, depthTest: false, transparent: true, opacity: 0.92 });
+      const lines = new THREE.LineSegments(lineGeom, lineMat);
+      lines.renderOrder = 999;
+      lines.matrixAutoUpdate = false;
+      mesh.updateMatrixWorld(true);
+      lines.matrix.copy(mesh.matrixWorld);
+      lines.matrixWorld.copy(mesh.matrixWorld);
+      scene.add(lines);
+      faceSetState.seamLines = lines;
+    }
+
+    function pushFaceSetUndo(geom) {
+      const faceSets = getOrCreateFaceSetArray(geom);
+      faceSetState.undoStack.push(new Int16Array(faceSets));
+      if (faceSetState.undoStack.length > 20) faceSetState.undoStack.shift();
+    }
+
+    function enterFaceSetMode() {
+      const meshes = getActiveModelMeshes();
+      if (meshes.length === 0) {
+        showToast('請先匯入 3D 模型或載入測試模型', 'warn');
+        return;
+      }
+      uvState.meshes = meshes;
+      const mesh = getCurrentUVMesh() || meshes[0];
+      if (state.isBound) resetPose();
+
+      faceSetState.prevShowRig = state.showRig;
+      faceSetState.prevDisplayMode = state.displayMode;
+      faceSetState.undoStack = [];
+      faceSetState._entering = true;
+      setMode('edit');
+      faceSetState._entering = false;
+
+      faceSetState.active = true;
+      transformControls.detach();
+      rigVisualGroup.visible = false;
+      state.displayMode = 'solid';
+      applyMeshDisplayMode();
+
+      buildFaceSetMeshCache(mesh);
+      renderFaceSetPaletteUI();
+      setFaceSetTool('brush');
+      document.getElementById('faceset-panel').classList.remove('hidden');
+      renderer.domElement.style.touchAction = 'none';
+      setStatus('3D 分區塗色模式：塗抹模型表面劃分部位（空白處拖曳旋轉視角），完成後點擊「依分區色塊拆解 UV」');
+    }
+
+    function exitFaceSetMode(returnToUV = true) {
+      if (!faceSetState.active) return;
+      faceSetState.active = false;
+      faceSetState.isBrushing = false;
+      orbitControls.enabled = true;
+      renderer.domElement.style.touchAction = '';
+      disposeFaceSetVisuals();
+      document.getElementById('faceset-panel').classList.add('hidden');
+
+      state.showRig = faceSetState.prevShowRig;
+      state.displayMode = faceSetState.prevDisplayMode;
+      rigVisualGroup.visible = state.showRig;
+      applyMeshDisplayMode();
+      updateRigVisuals();
+
+      if (returnToUV) {
+        setMode('uv');
+      }
+    }
+
+    function paintFaceSetTriangles(localPt, localNormal) {
+      const mesh = faceSetState.targetMesh;
+      if (!mesh) return false;
+      const faceSets = getOrCreateFaceSetArray(mesh.geometry);
+      const colAttr = faceSetState.overlayMesh.geometry.attributes.color;
+      const colArr = colAttr.array;
+      const centers = faceSetState.triCenters;
+      const normals = faceSetState.triNormals;
+      const rSq = faceSetState.brushSize * faceSetState.brushSize;
+      const setId = faceSetState.activeSetId;
+      getFaceSetColor(setId, _fsColorTmp);
+      const cr = _fsColorTmp.r, cg = _fsColorTmp.g, cb = _fsColorTmp.b;
+      const cx = localPt.x, cy = localPt.y, cz = localPt.z;
+      const nx = localNormal.x, ny = localNormal.y, nz = localNormal.z;
+      const frontOnly = faceSetState.frontFaceOnly;
+      let changed = false;
+
+      for (let t = 0; t < faceSetState.triCount; t++) {
+        const t3 = t * 3;
+        const dx = centers[t3] - cx;
+        const dy = centers[t3 + 1] - cy;
+        const dz = centers[t3 + 2] - cz;
+        if (dx * dx + dy * dy + dz * dz > rSq) continue;
+        if (frontOnly) {
+          const dot = normals[t3] * nx + normals[t3 + 1] * ny + normals[t3 + 2] * nz;
+          if (dot < -0.15) continue;
+        }
+        if (faceSets[t] !== setId) {
+          faceSets[t] = setId;
+          const base = t * 9;
+          colArr[base] = cr; colArr[base + 1] = cg; colArr[base + 2] = cb;
+          colArr[base + 3] = cr; colArr[base + 4] = cg; colArr[base + 5] = cb;
+          colArr[base + 6] = cr; colArr[base + 7] = cg; colArr[base + 8] = cb;
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        colAttr.needsUpdate = true;
+        faceSetState.strokeDirty = true;
+      }
+      return changed;
+    }
+
+    function floodFillFaceSet(startTri) {
+      const mesh = faceSetState.targetMesh;
+      if (!mesh || startTri < 0 || startTri >= faceSetState.triCount) return;
+      const faceSets = getOrCreateFaceSetArray(mesh.geometry);
+      const origId = faceSets[startTri];
+      const newId = faceSetState.activeSetId;
+      if (origId === newId) return;
+
+      pushFaceSetUndo(mesh.geometry);
+      const visited = new Uint8Array(faceSetState.triCount);
+      const queue = [startTri];
+      visited[startTri] = 1;
+      let qIdx = 0;
+      while (qIdx < queue.length) {
+        const curr = queue[qIdx++];
+        faceSets[curr] = newId;
+        const adj = faceSetState.triAdj[curr];
+        for (let i = 0; i < adj.length; i++) {
+          const nb = adj[i];
+          if (!visited[nb] && faceSets[nb] === origId) {
+            visited[nb] = 1;
+            queue.push(nb);
+          }
+        }
+      }
+      syncFaceSetOverlayColors();
+      updateFaceSetSeamLines();
+      showToast(`已填色 ${queue.length.toLocaleString()} 個相連三角面`, 'info');
+    }
+
+    function raycastFaceSetPointer(clientX, clientY) {
+      if (!faceSetState.targetMesh) return null;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObject(faceSetState.targetMesh, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    function updateFaceSetBrushCursor(hit) {
+      if (!hit || faceSetState.tool === 'orbit') {
+        brushCursorMesh.visible = false;
+        return;
+      }
+      snapHitToVertexAndNormal(hit, _fsHitPos, _fsHitNormal);
+      brushCursorMesh.visible = true;
+      brushCursorMesh.position.copy(_fsHitPos).addScaledVector(_fsHitNormal, 0.003);
+      brushCursorMesh.quaternion.setFromUnitVectors(_brushZAxis, _fsHitNormal);
+      brushCursorMesh.scale.setScalar(faceSetState.brushSize);
+
+      getFaceSetColor(faceSetState.activeSetId, _fsColorTmp);
+      brushOuterRingMat.color.copy(_fsColorTmp);
+      brushFillMat.color.copy(_fsColorTmp);
+      brushInnerRing.visible = false;
+      brushFillMat.opacity = faceSetState.isBrushing ? 0.28 : 0.14;
+    }
+
+    function handleFaceSetPointerDown(e) {
+      if (e.button !== 0 || faceSetState.tool === 'orbit') return;
+      const hit = raycastFaceSetPointer(e.clientX, e.clientY);
+      if (!hit) return;
+
+      if (faceSetState.tool === 'fill') {
+        if (typeof hit.faceIndex === 'number') {
+          floodFillFaceSet(hit.faceIndex);
+        }
+        return;
+      }
+
+      // Brush mode
+      orbitControls.enabled = false;
+      faceSetState.isBrushing = true;
+      faceSetState.strokeDirty = false;
+      pushFaceSetUndo(faceSetState.targetMesh.geometry);
+      handleFaceSetPointerMove(e);
+    }
+
+    function handleFaceSetPointerMove(e) {
+      if (faceSetState.tool === 'orbit') return;
+      const hit = raycastFaceSetPointer(e.clientX, e.clientY);
+      updateFaceSetBrushCursor(hit);
+      if (!hit || !faceSetState.isBrushing) return;
+
+      const mesh = faceSetState.targetMesh;
+      mesh.updateMatrixWorld(true);
+      _fsInvWorldMat.copy(mesh.matrixWorld).invert();
+      _fsNormalMatInv.setFromMatrix4(_fsInvWorldMat).transpose();
+
+      const localPt = _fsHitPos.clone().applyMatrix4(_fsInvWorldMat);
+      const localN = _fsHitNormal.clone().applyMatrix3(_fsNormalMatInv).normalize();
+      paintFaceSetTriangles(localPt, localN);
+
+      if (faceSetState.symmetryX) {
+        const symWorldPos = new THREE.Vector3(-_fsHitPos.x, _fsHitPos.y, _fsHitPos.z);
+        const symWorldN = new THREE.Vector3(-_fsHitNormal.x, _fsHitNormal.y, _fsHitNormal.z);
+        const symLocalPt = symWorldPos.applyMatrix4(_fsInvWorldMat);
+        const symLocalN = symWorldN.applyMatrix3(_fsNormalMatInv).normalize();
+        paintFaceSetTriangles(symLocalPt, symLocalN);
+      }
+    }
+
+    function handleFaceSetPointerUp() {
+      if (faceSetState.isBrushing) {
+        faceSetState.isBrushing = false;
+        orbitControls.enabled = true;
+        brushFillMat.opacity = 0.14;
+        if (faceSetState.strokeDirty) {
+          updateFaceSetSeamLines();
+        } else {
+          faceSetState.undoStack.pop();
+        }
+        faceSetState.strokeDirty = false;
+      }
+    }
+
+    // Blender-style Face Sets Seam Unwrap + Laplacian UV Relax + Area-Proportional Pack Islands
+    function unwrapCurrentMeshByFaceSets() {
+      const mesh = faceSetState.active ? faceSetState.targetMesh : getCurrentUVMesh();
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes.position) {
+        showToast('沒有可拆解的網格', 'warn');
+        return;
+      }
+
+      const t0 = performance.now();
+      const geom = mesh.geometry;
+      const posAttr = geom.attributes.position;
+      const idxAttr = geom.index;
+      const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
+      if (triCount <= 0) return;
+
+      const faceSets = getOrCreateFaceSetArray(geom);
+      const posCount = posAttr.count;
+
+      // Build spatial vertex welding ID & triangle adjacency
+      const posIds = new Int32Array(posCount);
+      const spatialMap = new Map();
+      let nextSpatialId = 0;
+      for (let i = 0; i < posCount; i++) {
+        const key = `${Math.round(posAttr.getX(i) * 1e4)}_${Math.round(posAttr.getY(i) * 1e4)}_${Math.round(posAttr.getZ(i) * 1e4)}`;
+        let sid = spatialMap.get(key);
+        if (sid === undefined) {
+          sid = nextSpatialId++;
+          spatialMap.set(key, sid);
+        }
+        posIds[i] = sid;
+      }
+
+      const triVerts = new Int32Array(triCount * 3);
+      const triNorms = new Float32Array(triCount * 3);
+      const triAreas = new Float32Array(triCount);
+      const triAdj = Array.from({ length: triCount }, () => []);
+      const edgeMap = new Map();
+
+      const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3();
+      const ab = new THREE.Vector3(), ac = new THREE.Vector3(), fn = new THREE.Vector3();
+
+      for (let t = 0; t < triCount; t++) {
+        const i0 = idxAttr ? idxAttr.getX(t * 3) : t * 3;
+        const i1 = idxAttr ? idxAttr.getX(t * 3 + 1) : t * 3 + 1;
+        const i2 = idxAttr ? idxAttr.getX(t * 3 + 2) : t * 3 + 2;
+        triVerts[t * 3] = i0;
+        triVerts[t * 3 + 1] = i1;
+        triVerts[t * 3 + 2] = i2;
+
+        va.fromBufferAttribute(posAttr, i0);
+        vb.fromBufferAttribute(posAttr, i1);
+        vc.fromBufferAttribute(posAttr, i2);
+        ab.subVectors(vb, va);
+        ac.subVectors(vc, va);
+        fn.crossVectors(ab, ac);
+        const area = fn.length() * 0.5;
+        triAreas[t] = area;
+        if (area > 1e-10) fn.normalize();
+        triNorms[t * 3] = fn.x;
+        triNorms[t * 3 + 1] = fn.y;
+        triNorms[t * 3 + 2] = fn.z;
+
+        const corners = [i0, i1, i2];
+        for (let e = 0; e < 3; e++) {
+          const pu = posIds[corners[e]];
+          const pv = posIds[corners[(e + 1) % 3]];
+          const eKey = pu < pv ? (pu * 1048576 + pv) : (pv * 1048576 + pu);
+          const prevT = edgeMap.get(eKey);
+          if (prevT === undefined) {
+            edgeMap.set(eKey, t);
+          } else {
+            triAdj[t].push(prevT);
+            triAdj[prevT].push(t);
+          }
+        }
+      }
+
+      // 1. Split triangles into connected components per Face Set
+      const visited = new Uint8Array(triCount);
+      const rawIslands = [];
+      for (let t = 0; t < triCount; t++) {
+        if (visited[t]) continue;
+        const setId = faceSets[t];
+        const comp = [];
+        const queue = [t];
+        visited[t] = 1;
+        let q = 0;
+        while (q < queue.length) {
+          const curr = queue[q++];
+          comp.push(curr);
+          const adj = triAdj[curr];
+          for (let i = 0; i < adj.length; i++) {
+            const nb = adj[i];
+            if (!visited[nb] && faceSets[nb] === setId) {
+              visited[nb] = 1;
+              queue.push(nb);
+            }
+          }
+        }
+        rawIslands.push({ setId, tris: comp });
+      }
+
+      // Helper: project a single open shell sub-island and apply Laplacian UV Relax
+      function projectAndRelaxIsland(tris, setId, mode) {
+        let areaSum = 0;
+        let avgNx = 0, avgNy = 0, avgNz = 0;
+        const bbox = new THREE.Box3();
+        const pt = new THREE.Vector3();
+
+        for (let k = 0; k < tris.length; k++) {
+          const t = tris[k];
+          const a = triAreas[t];
+          areaSum += a;
+          avgNx += triNorms[t * 3] * a;
+          avgNy += triNorms[t * 3 + 1] * a;
+          avgNz += triNorms[t * 3 + 2] * a;
+          for (let c = 0; c < 3; c++) {
+            pt.fromBufferAttribute(posAttr, triVerts[t * 3 + c]);
+            bbox.expandByPoint(pt);
+          }
+        }
+        const center = bbox.getCenter(new THREE.Vector3());
+        const size = bbox.getSize(new THREE.Vector3());
+
+        // Map spatial vertices in this island to local UV indices
+        const spatialToLocal = new Map();
+        const localOrigVert = [];
+        const localU = [];
+        const localV = [];
+        const triLocalIdx = new Int32Array(tris.length * 3);
+
+        if (mode === 'cylinder') {
+          // Cylindrical unwrap with automatic back seam (-Z)
+          const useYAxis = size.y >= Math.max(size.x, size.z) * 0.65;
+          const seamSplitMap = new Map();
+          const getVertUV = (origVi, wrapShift) => {
+            const sid = posIds[origVi];
+            const key = wrapShift ? `${sid}_w` : `${sid}`;
+            let li = seamSplitMap.get(key);
+            if (li === undefined) {
+              li = localOrigVert.length;
+              seamSplitMap.set(key, li);
+              localOrigVert.push(origVi);
+              pt.fromBufferAttribute(posAttr, origVi).sub(center);
+              let angle, h;
+              if (useYAxis) {
+                angle = Math.atan2(pt.x, pt.z);
+                h = -pt.y;
+              } else {
+                angle = Math.atan2(pt.y, pt.z);
+                h = pt.x;
+              }
+              let u = angle / (Math.PI * 2) + 0.5;
+              if (wrapShift) u += 1.0;
+              const radiusEst = Math.max(size.x, size.z, 0.05) * 0.5;
+              localU.push(u * Math.PI * 2 * radiusEst);
+              localV.push(h);
+            }
+            return li;
+          };
+
+          for (let k = 0; k < tris.length; k++) {
+            const t = tris[k];
+            const i0 = triVerts[t * 3], i1 = triVerts[t * 3 + 1], i2 = triVerts[t * 3 + 2];
+            const rawUs = [i0, i1, i2].map((vi) => {
+              pt.fromBufferAttribute(posAttr, vi).sub(center);
+              const ang = useYAxis ? Math.atan2(pt.x, pt.z) : Math.atan2(pt.y, pt.z);
+              return ang / (Math.PI * 2) + 0.5;
+            });
+            const crossesSeam = (Math.max(...rawUs) - Math.min(...rawUs)) > 0.5;
+            const vs = [i0, i1, i2];
+            for (let c = 0; c < 3; c++) {
+              const shift = crossesSeam && rawUs[c] < 0.5;
+              triLocalIdx[k * 3 + c] = getVertUV(vs[c], shift);
+            }
+          }
+        } else {
+          // Best-fit planar projection
+          const nVec = new THREE.Vector3(avgNx, avgNy, avgNz);
+          if (nVec.lengthSq() < 1e-8) nVec.set(0, 0, 1);
+          else nVec.normalize();
+
+          const refUp = Math.abs(nVec.y) > 0.85 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+          const uAxis = new THREE.Vector3().crossVectors(refUp, nVec).normalize();
+          const vAxis = new THREE.Vector3().crossVectors(nVec, uAxis).normalize();
+
+          for (let k = 0; k < tris.length; k++) {
+            const t = tris[k];
+            for (let c = 0; c < 3; c++) {
+              const origVi = triVerts[t * 3 + c];
+              const sid = posIds[origVi];
+              let li = spatialToLocal.get(sid);
+              if (li === undefined) {
+                li = localOrigVert.length;
+                spatialToLocal.set(sid, li);
+                localOrigVert.push(origVi);
+                pt.fromBufferAttribute(posAttr, origVi).sub(center);
+                localU.push(pt.dot(uAxis));
+                localV.push(-pt.dot(vAxis));
+              }
+              triLocalIdx[k * 3 + c] = li;
+            }
+          }
+        }
+
+        // Laplacian UV Relax on interior vertices (smooths curved surfaces like cheeks/hair)
+        const vCount = localOrigVert.length;
+        if (faceSetState.relaxIters > 0 && vCount > 3 && tris.length > 2) {
+          const vertNeighbors = Array.from({ length: vCount }, () => new Set());
+          const edgeCount = new Map();
+          for (let k = 0; k < tris.length; k++) {
+            const a = triLocalIdx[k * 3], b = triLocalIdx[k * 3 + 1], c = triLocalIdx[k * 3 + 2];
+            vertNeighbors[a].add(b); vertNeighbors[a].add(c);
+            vertNeighbors[b].add(a); vertNeighbors[b].add(c);
+            vertNeighbors[c].add(a); vertNeighbors[c].add(b);
+            const pairs = [[a, b], [b, c], [c, a]];
+            for (let p = 0; p < 3; p++) {
+              const u = pairs[p][0], v = pairs[p][1];
+              const ek = u < v ? (u * 1048576 + v) : (v * 1048576 + u);
+              edgeCount.set(ek, (edgeCount.get(ek) || 0) + 1);
+            }
+          }
+          const isBoundary = new Uint8Array(vCount);
+          for (const [ek, cnt] of edgeCount.entries()) {
+            if (cnt === 1) {
+              const u = Math.floor(ek / 1048576);
+              const v = ek % 1048576;
+              isBoundary[u] = 1;
+              isBoundary[v] = 1;
+            }
+          }
+          const nextU = new Float32Array(vCount);
+          const nextV = new Float32Array(vCount);
+          for (let iter = 0; iter < faceSetState.relaxIters; iter++) {
+            for (let i = 0; i < vCount; i++) {
+              if (isBoundary[i] || vertNeighbors[i].size === 0) {
+                nextU[i] = localU[i];
+                nextV[i] = localV[i];
+                continue;
+              }
+              let su = 0, sv = 0;
+              for (const nb of vertNeighbors[i]) {
+                su += localU[nb];
+                sv += localV[nb];
+              }
+              const inv = 1 / vertNeighbors[i].size;
+              nextU[i] = localU[i] * 0.55 + (su * inv) * 0.45;
+              nextV[i] = localV[i] * 0.55 + (sv * inv) * 0.45;
+            }
+            for (let i = 0; i < vCount; i++) {
+              localU[i] = nextU[i];
+              localV[i] = nextV[i];
+            }
+          }
+        }
+
+        // Normalize island UV bounds and scale proportionally to sqrt(3D area)
+        let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+        for (let i = 0; i < vCount; i++) {
+          if (localU[i] < minU) minU = localU[i];
+          if (localU[i] > maxU) maxU = localU[i];
+          if (localV[i] < minV) minV = localV[i];
+          if (localV[i] > maxV) maxV = localV[i];
+        }
+        const rawW = Math.max(maxU - minU, 1e-5);
+        const rawH = Math.max(maxV - minV, 1e-5);
+        const uvArea = rawW * rawH;
+        const scale = Math.sqrt(Math.max(areaSum, 1e-6) / Math.max(uvArea, 1e-8));
+        for (let i = 0; i < vCount; i++) {
+          localU[i] = (localU[i] - minU) * scale;
+          localV[i] = (localV[i] - minV) * scale;
+        }
+        return {
+          setId,
+          tris,
+          localOrigVert,
+          localU,
+          localV,
+          triLocalIdx,
+          width: rawW * scale,
+          height: rawH * scale,
+        };
+      }
+
+      // 2. Unwrap each Face Set island (auto-splitting 360-degree wrapped parts cleanly)
+      const packedIslands = [];
+      const method = faceSetState.unwrapMethod;
+
+      for (const raw of rawIslands) {
+        let areaSum = 0, avgNx = 0, avgNy = 0, avgNz = 0;
+        for (let k = 0; k < raw.tris.length; k++) {
+          const t = raw.tris[k];
+          const a = triAreas[t];
+          areaSum += a;
+          avgNx += triNorms[t * 3] * a;
+          avgNy += triNorms[t * 3 + 1] * a;
+          avgNz += triNorms[t * 3 + 2] * a;
+        }
+        const coherence = areaSum > 1e-8 ? Math.hypot(avgNx, avgNy, avgNz) / areaSum : 1.0;
+
+        if (method === 'planar' || (method === 'auto' && coherence > 0.56)) {
+          packedIslands.push(projectAndRelaxIsland(raw.tris, raw.setId, 'planar'));
+        } else if (method === 'cylinder') {
+          packedIslands.push(projectAndRelaxIsland(raw.tris, raw.setId, 'cylinder'));
+        } else {
+          // Front / Back Split along silhouette seam
+          const frontTris = [];
+          const backTris = [];
+          for (let k = 0; k < raw.tris.length; k++) {
+            const t = raw.tris[k];
+            if (triNorms[t * 3 + 2] >= 0) frontTris.push(t);
+            else backTris.push(t);
+          }
+          if (frontTris.length > 0) packedIslands.push(projectAndRelaxIsland(frontTris, raw.setId, 'planar'));
+          if (backTris.length > 0) packedIslands.push(projectAndRelaxIsland(backTris, raw.setId, 'planar'));
+        }
+      }
+
+      // 3. Shelf Bin Packing (Pack Islands) into [0..1] x [0..1]
+      packedIslands.sort((a, b) => b.height - a.height);
+      let totalArea = 0;
+      let maxIslandW = 0;
+      for (const isl of packedIslands) {
+        totalArea += isl.width * isl.height;
+        if (isl.width > maxIslandW) maxIslandW = isl.width;
+      }
+      const padNorm = Math.max(0.005, uvState.padding);
+      const targetRowW = Math.max(maxIslandW * 1.05, Math.sqrt(totalArea) * 1.18);
+      const gap = targetRowW * padNorm * 0.75;
+
+      let curX = 0, curY = 0, rowH = 0, usedW = 0;
+      for (const isl of packedIslands) {
+        if (curX > 0 && curX + isl.width > targetRowW) {
+          curX = 0;
+          curY += rowH + gap;
+          rowH = 0;
+        }
+        isl.packX = curX;
+        isl.packY = curY;
+        curX += isl.width + gap;
+        if (curX > usedW) usedW = curX;
+        if (isl.height > rowH) rowH = isl.height;
+      }
+      const usedH = curY + rowH;
+      const boxSpan = Math.max(usedW, usedH, 1e-5);
+      const usable = Math.max(0.1, 1.0 - padNorm * 2.0);
+      const normScale = usable / boxSpan;
+
+      // 4. Rebuild BufferGeometry (split seam vertices, preserve all attributes & skin weights)
+      const attrNames = Object.keys(geom.attributes).filter((k) => k !== 'uv');
+      const srcVertForNew = [];
+      const newUVs = [];
+      const newIndices = [];
+      const newTriFaceSets = new Int16Array(triCount);
+      let outTriCursor = 0;
+
+      for (const isl of packedIslands) {
+        const baseVert = srcVertForNew.length;
+        for (let i = 0; i < isl.localOrigVert.length; i++) {
+          srcVertForNew.push(isl.localOrigVert[i]);
+          const u = padNorm + (isl.packX + isl.localU[i]) * normScale;
+          const v = padNorm + (isl.packY + isl.localV[i]) * normScale;
+          newUVs.push(u, v);
+        }
+        for (let k = 0; k < isl.tris.length; k++) {
+          newIndices.push(
+            baseVert + isl.triLocalIdx[k * 3],
+            baseVert + isl.triLocalIdx[k * 3 + 1],
+            baseVert + isl.triLocalIdx[k * 3 + 2]
+          );
+          newTriFaceSets[outTriCursor++] = isl.setId;
+        }
+      }
+
+      const newVertCount = srcVertForNew.length;
+      for (const name of attrNames) {
+        const oldAttr = geom.attributes[name];
+        const itemSize = oldAttr.itemSize;
+        const TypedArrayCtor = oldAttr.array.constructor;
+        const newArr = new TypedArrayCtor(newVertCount * itemSize);
+        const oldArr = oldAttr.array;
+        for (let nv = 0; nv < newVertCount; nv++) {
+          const ov = srcVertForNew[nv];
+          const dstBase = nv * itemSize;
+          const srcBase = ov * itemSize;
+          for (let k = 0; k < itemSize; k++) {
+            newArr[dstBase + k] = oldArr[srcBase + k];
+          }
+        }
+        geom.setAttribute(name, new THREE.BufferAttribute(newArr, itemSize, oldAttr.normalized));
+      }
+
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(newUVs, 2));
+      const IndexCtor = newVertCount > 65535 ? Uint32Array : Uint16Array;
+      geom.setIndex(new THREE.BufferAttribute(new IndexCtor(newIndices), 1));
+      geom.attributes.uv.needsUpdate = true;
+
+      // Preserve painted Face Sets on the newly rebuilt topology
+      faceSetState.faceSetsByGeom.set(geom, newTriFaceSets);
+      faceSetState.uvTriFaceSetByGeom.set(geom, newTriFaceSets);
+
+      const elapsed = (performance.now() - t0).toFixed(0);
+      if (faceSetState.active) {
+        exitFaceSetMode(true);
+      } else {
+        refreshUVWorkspace();
+      }
+      showToast(`分區拆解完成！共 ${packedIslands.length} 個 UV 島，耗時 ${elapsed} ms`, 'success');
+    }
+
+    // Face Sets UI Event Bindings
+    document.getElementById('btn-uv-open-faceset').addEventListener('click', enterFaceSetMode);
+    document.getElementById('btn-uv-unwrap-faceset').addEventListener('click', unwrapCurrentMeshByFaceSets);
+    document.getElementById('btn-fs-exit').addEventListener('click', () => exitFaceSetMode(true));
+    document.getElementById('btn-fs-tool-brush').addEventListener('click', () => setFaceSetTool('brush'));
+    document.getElementById('btn-fs-tool-fill').addEventListener('click', () => setFaceSetTool('fill'));
+    document.getElementById('btn-fs-tool-orbit').addEventListener('click', () => setFaceSetTool('orbit'));
+    document.getElementById('btn-fs-unwrap-now').addEventListener('click', unwrapCurrentMeshByFaceSets);
+
+    document.getElementById('btn-fs-add-set').addEventListener('click', () => {
+      const name = prompt('請輸入新部位名稱（例如：皇冠、項鍊、左翅）：', `部位_${faceSetState.palette.length}`);
+      if (!name || !name.trim()) return;
+      const nextId = faceSetState.palette.reduce((m, p) => Math.max(m, p.id), 0) + 1;
+      const hue = (nextId * 67) % 360;
+      const c = new THREE.Color().setHSL(hue / 360, 0.78, 0.58);
+      faceSetState.palette.push({ id: nextId, name: name.trim(), color: `#${c.getHexString()}` });
+      faceSetState.activeSetId = nextId;
+      renderFaceSetPaletteUI();
+    });
+
+    document.getElementById('slider-fs-brush-size').addEventListener('input', (e) => {
+      faceSetState.brushSize = parseFloat(e.target.value);
+      document.getElementById('val-fs-brush-size').textContent = faceSetState.brushSize.toFixed(2);
+      brushCursorMesh.scale.setScalar(faceSetState.brushSize);
+    });
+    document.getElementById('chk-fs-front-only').addEventListener('change', (e) => {
+      faceSetState.frontFaceOnly = e.target.checked;
+    });
+    document.getElementById('chk-fs-sym-x').addEventListener('change', (e) => {
+      faceSetState.symmetryX = e.target.checked;
+    });
+    document.getElementById('chk-fs-show-seams').addEventListener('change', (e) => {
+      faceSetState.showSeams = e.target.checked;
+      updateFaceSetSeamLines();
+    });
+    document.getElementById('select-fs-unwrap-method').addEventListener('change', (e) => {
+      faceSetState.unwrapMethod = e.target.value;
+    });
+    document.getElementById('btn-fs-undo').addEventListener('click', () => {
+      if (!faceSetState.targetMesh || faceSetState.undoStack.length === 0) return;
+      const prev = faceSetState.undoStack.pop();
+      const faceSets = getOrCreateFaceSetArray(faceSetState.targetMesh.geometry);
+      faceSets.set(prev);
+      syncFaceSetOverlayColors();
+      updateFaceSetSeamLines();
+    });
+    document.getElementById('btn-fs-clear').addEventListener('click', () => {
+      if (!faceSetState.targetMesh) return;
+      pushFaceSetUndo(faceSetState.targetMesh.geometry);
+      const faceSets = getOrCreateFaceSetArray(faceSetState.targetMesh.geometry);
+      faceSets.fill(0);
+      syncFaceSetOverlayColors();
+      updateFaceSetSeamLines();
+      showToast('已清空所有分區塗色', 'info');
+    });
 
     // -------------------------------------------------------------------------
     // TEXTURE MANAGER LOGIC
