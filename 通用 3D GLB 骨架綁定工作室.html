@@ -4,13 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>通用 3D GLB 骨架綁定工作室 | Universal 3D GLB Rigger</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function () {
+      const mode = localStorage.getItem('rigStudio_libMode') || 'cdn';
+      const rawPath = (localStorage.getItem('rigStudio_libPath') || './libs').replace(/\/+$/, '');
+      const useLocal = mode === 'local' && rawPath.length > 0;
+      window.__RIG_LIB_CONFIG__ = { mode, path: rawPath, useLocal };
+      const twSrc = useLocal ? `${rawPath}/tailwindcss.js` : 'https://cdn.tailwindcss.com';
+      document.write(`<script src="${twSrc}" onerror="window.__RIG_TW_FAILED__=true"><\/script>`);
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <script>
-    tailwind.config = {
+    if (typeof tailwind !== 'undefined') tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
@@ -72,14 +81,25 @@
     }
   </style>
 
-  <!-- Three.js 0.169.0 ESM Import Map -->
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
-      }
-    }
+  <!-- Three.js 0.169.0 ESM Import Map (CDN / Local Offline Path) -->
+  <script>
+    (function () {
+      const cfg = window.__RIG_LIB_CONFIG__ || { useLocal: false, path: './libs' };
+      const map = cfg.useLocal
+        ? {
+            imports: {
+              three: `${cfg.path}/three/three.module.js`,
+              'three/addons/': `${cfg.path}/three/addons/`
+            }
+          }
+        : {
+            imports: {
+              three: 'https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js',
+              'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/'
+            }
+          };
+      document.write(`<script type="importmap">${JSON.stringify(map)}<\/script>`);
+    })();
   </script>
 </head>
 <body class="flex flex-col h-screen w-screen bg-slate-950 text-slate-200 font-sans">
@@ -249,6 +269,30 @@
           <div id="autosave-status" class="text-[10px] text-slate-500 truncate">
             自動存檔待命中（每 3 分鐘覆蓋前檔）
           </div>
+        </div>
+      </div>
+      <!-- Offline Library Manager Section -->
+      <div class="p-3 border-b border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">離線函式庫 (Tailwind/Three)</h2>
+          <span id="lib-mode-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">CDN 線上</span>
+        </div>
+
+        <button id="btn-download-offline-libs" class="w-full py-1.5 px-2.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-semibold transition flex items-center justify-center gap-1.5">
+          <span>📥</span>
+          <span>下載函式庫至指定資料夾</span>
+        </button>
+
+        <div class="flex items-center gap-1.5">
+          <input id="input-offline-lib-path" type="text" value="./libs" placeholder="./libs" title="本機函式庫讀取路徑（相對於此 HTML 或本機伺服器網址）" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-200 focus:outline-none focus:border-cyan-500" />
+          <button id="btn-save-lib-path" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-cyan-300 shrink-0 transition">記住</button>
+        </div>
+
+        <button id="btn-toggle-lib-mode" class="w-full py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition">
+          切換為本機離線讀取並重整
+        </button>
+        <div id="offline-lib-status" class="text-[10px] text-slate-500 truncate">
+          目前讀取：CDN（下載後可離線開啟）
         </div>
       </div>
 
@@ -851,6 +895,64 @@
 
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed bottom-11 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <!-- GLB Export Validation Modal -->
+  <div id="export-validate-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/95">
+        <div class="flex items-center gap-2">
+          <span class="text-base">🛡️</span>
+          <h3 class="text-sm font-bold text-slate-100">匯出 GLB 前自動檢查</h3>
+        </div>
+        <span id="export-val-summary-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">檢查中...</span>
+      </div>
+
+      <div id="export-val-list" class="p-4 space-y-2.5 overflow-y-auto text-xs"></div>
+
+      <div class="px-4 py-3 border-t border-slate-800 bg-slate-950/80 flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-export-val-autofix" class="hidden px-3 py-1.5 rounded-lg bg-amber-600/20 hover:bg-amber-600/35 border border-amber-500/40 text-amber-300 text-xs font-semibold transition">
+          🔧 自動修復權重與重複命名
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-export-val-cancel" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-medium transition">
+            取消
+          </button>
+          <button id="btn-export-val-confirm" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+            確認匯出 GLB
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Offline Library Load Watchdog (recovers if local path is unreachable) -->
+  <script>
+    setTimeout(function () {
+      if (window.__RIG_APP_BOOTED__) return;
+      const cfg = window.__RIG_LIB_CONFIG__ || {};
+      if (!cfg.useLocal) return;
+      const bar = document.createElement('div');
+      bar.style.cssText = 'position:fixed;inset:16px auto auto 50%;transform:translateX(-50%);z-index:99999;max-width:560px;width:92%;background:#1e293b;color:#f8fafc;border:1px solid #f59e0b;border-radius:12px;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6);font-family:sans-serif;font-size:13px;line-height:1.5;';
+      bar.innerHTML =
+        '<div style="font-weight:700;color:#fbbf24;margin-bottom:6px;">⚠️ 無法從本機路徑載入離線函式庫</div>' +
+        '<div style="color:#cbd5e1;margin-bottom:10px;">目前讀取路徑：<code>' + (cfg.path || './libs') + '</code>。請確認資料夾位置正確，或若以 file:// 直接開啟遭瀏覽器 CORS 阻擋，請改用本機靜態伺服器或切換回 CDN。</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<button id="__rig_recover_cdn" style="padding:6px 12px;border-radius:8px;border:0;background:#0891b2;color:#fff;font-weight:600;cursor:pointer;">切回 CDN 並重新載入</button>' +
+        '<button id="__rig_recover_path" style="padding:6px 12px;border-radius:8px;border:1px solid #475569;background:#0f172a;color:#e2e8f0;cursor:pointer;">修改路徑並重載</button>' +
+        '</div>';
+      document.body.appendChild(bar);
+      document.getElementById('__rig_recover_cdn').onclick = function () {
+        localStorage.setItem('rigStudio_libMode', 'cdn');
+        location.reload();
+      };
+      document.getElementById('__rig_recover_path').onclick = function () {
+        const next = prompt('請輸入離線函式庫路徑（例如 ./libs）：', cfg.path || './libs');
+        if (next && next.trim()) {
+          localStorage.setItem('rigStudio_libPath', next.trim());
+          location.reload();
+        }
+      };
+    }, 2800);
+  </script>
 
   <script type="module">
     import * as THREE from 'three';
@@ -3147,14 +3249,255 @@
     }
 
     // =========================================================================
-    // 9. EXPORT STANDARD RIGGED GLB
+    // 9. EXPORT VALIDATION & STANDARD RIGGED GLB
     // =========================================================================
-    function exportRiggedGLB() {
-      if (!state.isBound) {
-        showToast('請先完成「計算權重並綁定」再匯出 GLB', 'warn');
-        return;
+    function validateBeforeGLBExport() {
+      const checks = [];
+      let warningCount = 0;
+      let canAutoFix = false;
+
+      // 1. Duplicate / empty bone names
+      const nameCounts = new Map();
+      let emptyNames = 0;
+      for (const bone of state.bonesArray) {
+        const nm = (bone.name || '').trim();
+        if (!nm) {
+          emptyNames++;
+        } else {
+          nameCounts.set(nm, (nameCounts.get(nm) || 0) + 1);
+        }
+      }
+      const dupList = [];
+      for (const [nm, cnt] of nameCounts.entries()) {
+        if (cnt > 1) dupList.push(`${nm} (×${cnt})`);
+      }
+      if (dupList.length > 0 || emptyNames > 0) {
+        warningCount++;
+        canAutoFix = true;
+        const parts = [];
+        if (dupList.length > 0) parts.push(`重複名稱：${dupList.join('、')}`);
+        if (emptyNames > 0) parts.push(`空白名稱：${emptyNames} 根`);
+        checks.push({ key: 'bones', ok: false, title: '骨頭命名唯一性', detail: parts.join('；') });
+      } else {
+        checks.push({ key: 'bones', ok: true, title: '骨頭命名唯一性', detail: `共 ${state.bonesArray.length} 根骨頭，命名皆無重複` });
       }
 
+      // 2 & 3. Orphan vertices (sum === 0) & Weight sum != 1
+      let totalOrphans = 0;
+      let totalBadSum = 0;
+      let maxDev = 0;
+      const orphanDetails = [];
+      const badSumDetails = [];
+
+      // 4. UV range [0, 1]
+      let totalOutUV = 0;
+      let missingUVMeshes = [];
+      const outUVDetails = [];
+
+      for (const item of state.skinnedMeshes) {
+        const mesh = item.mesh;
+        const meshName = mesh.name || 'SkinnedMesh';
+        const geom = mesh.geometry;
+        const posAttr = geom.attributes.position;
+        const wgtAttr = geom.attributes.skinWeight;
+        const vCount = posAttr ? posAttr.count : 0;
+
+        let meshOrphans = 0;
+        let meshBadSum = 0;
+        if (wgtAttr) {
+          const wArr = wgtAttr.array;
+          for (let v = 0; v < vCount; v++) {
+            const v4 = v * 4;
+            const w0 = wArr[v4], w1 = wArr[v4 + 1], w2 = wArr[v4 + 2], w3 = wArr[v4 + 3];
+            const sum = w0 + w1 + w2 + w3;
+            if (!Number.isFinite(sum) || sum <= 1e-5) {
+              meshOrphans++;
+            } else {
+              const dev = Math.abs(sum - 1.0);
+              if (dev > 1e-3 || w0 < -1e-5 || w1 < -1e-5 || w2 < -1e-5 || w3 < -1e-5) {
+                meshBadSum++;
+                if (dev > maxDev) maxDev = dev;
+              }
+            }
+          }
+        }
+        if (meshOrphans > 0) {
+          totalOrphans += meshOrphans;
+          orphanDetails.push(`${meshName}: ${meshOrphans.toLocaleString()} 點`);
+        }
+        if (meshBadSum > 0) {
+          totalBadSum += meshBadSum;
+          badSumDetails.push(`${meshName}: ${meshBadSum.toLocaleString()} 點`);
+        }
+
+        const uvAttr = geom.attributes.uv;
+        if (!uvAttr) {
+          missingUVMeshes.push(meshName);
+        } else {
+          const uvArr = uvAttr.array;
+          let meshOutUV = 0;
+          let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+          for (let i = 0; i < uvAttr.count; i++) {
+            const u = uvArr[i * 2];
+            const v = uvArr[i * 2 + 1];
+            if (!Number.isFinite(u) || !Number.isFinite(v) || u < -1e-4 || u > 1.0001 || v < -1e-4 || v > 1.0001) {
+              meshOutUV++;
+              if (Number.isFinite(u)) { if (u < minU) minU = u; if (u > maxU) maxU = u; }
+              if (Number.isFinite(v)) { if (v < minV) minV = v; if (v > maxV) maxV = v; }
+            }
+          }
+          if (meshOutUV > 0) {
+            totalOutUV += meshOutUV;
+            const rangeStr = Number.isFinite(minU) ? ` (U:[${minU.toFixed(2)},${maxU.toFixed(2)}] V:[${minV.toFixed(2)},${maxV.toFixed(2)}])` : '';
+            outUVDetails.push(`${meshName}: ${meshOutUV.toLocaleString()} 點${rangeStr}`);
+          }
+        }
+      }
+
+      if (totalOrphans > 0) {
+        warningCount++;
+        canAutoFix = true;
+        checks.push({ key: 'orphan', ok: false, title: '孤兒頂點（權重全 0）', detail: `偵測到 ${totalOrphans.toLocaleString()} 個孤兒頂點 — ${orphanDetails.join('；')}` });
+      } else {
+        checks.push({ key: 'orphan', ok: true, title: '孤兒頂點（權重全 0）', detail: '無權重全為 0 的孤兒頂點' });
+      }
+
+      if (totalBadSum > 0) {
+        warningCount++;
+        canAutoFix = true;
+        checks.push({ key: 'weightSum', ok: false, title: '權重總和 (= 1.0)', detail: `${totalBadSum.toLocaleString()} 個頂點權重總和不為 1（最大偏差 ${maxDev.toFixed(4)}）— ${badSumDetails.join('；')}` });
+      } else {
+        checks.push({ key: 'weightSum', ok: true, title: '權重總和 (= 1.0)', detail: '所有頂點權重總和皆已正規化為 1.0' });
+      }
+
+      if (missingUVMeshes.length > 0 || totalOutUV > 0) {
+        warningCount++;
+        const parts = [];
+        if (missingUVMeshes.length > 0) parts.push(`缺少 UV：${missingUVMeshes.join('、')}`);
+        if (totalOutUV > 0) parts.push(`超出 0–1 範圍：${outUVDetails.join('；')}`);
+        checks.push({ key: 'uv', ok: false, title: 'UV 座標範圍 (0–1)', detail: parts.join('；') });
+      } else {
+        checks.push({ key: 'uv', ok: true, title: 'UV 座標範圍 (0–1)', detail: '所有網格 UV 皆完整且位於 0–1 範圍內' });
+      }
+
+      return { checks, warningCount, canAutoFix };
+    }
+
+    function autoFixExportIssues() {
+      const beforeBound = captureBoundSnapshot();
+      let fixedBones = 0;
+      let fixedVerts = 0;
+
+      // 1. Deduplicate & fill empty bone names
+      const usedNames = new Set();
+      for (let i = 0; i < state.bonesArray.length; i++) {
+        const bone = state.bonesArray[i];
+        let base = (bone.name || '').trim() || `Bone_${i + 1}`;
+        let candidate = base;
+        let suffix = 2;
+        while (usedNames.has(candidate)) {
+          candidate = `${base}_${suffix++}`;
+        }
+        if (candidate !== bone.name) {
+          bone.name = candidate;
+          const nodeId = state.boneToNodeId.get(bone);
+          const node = state.rigNodes.find((n) => n.id === nodeId);
+          if (node) node.name = candidate;
+          fixedBones++;
+        }
+        usedNames.add(candidate);
+      }
+
+      // 2. Fix orphan vertices & normalize weight sums to 1.0
+      for (const item of state.skinnedMeshes) {
+        const geom = item.mesh.geometry;
+        const sIdx = geom.attributes.skinIndex?.array;
+        const sWgt = geom.attributes.skinWeight?.array;
+        if (!sIdx || !sWgt) continue;
+        const vCount = geom.attributes.position.count;
+        let meshChanged = false;
+
+        for (let v = 0; v < vCount; v++) {
+          const v4 = v * 4;
+          let w0 = Number.isFinite(sWgt[v4]) ? Math.max(0, sWgt[v4]) : 0;
+          let w1 = Number.isFinite(sWgt[v4 + 1]) ? Math.max(0, sWgt[v4 + 1]) : 0;
+          let w2 = Number.isFinite(sWgt[v4 + 2]) ? Math.max(0, sWgt[v4 + 2]) : 0;
+          let w3 = Number.isFinite(sWgt[v4 + 3]) ? Math.max(0, sWgt[v4 + 3]) : 0;
+          const sum = w0 + w1 + w2 + w3;
+
+          if (sum <= 1e-5) {
+            sIdx[v4] = 0; sWgt[v4] = 1.0;
+            sIdx[v4 + 1] = 0; sWgt[v4 + 1] = 0;
+            sIdx[v4 + 2] = 0; sWgt[v4 + 2] = 0;
+            sIdx[v4 + 3] = 0; sWgt[v4 + 3] = 0;
+            meshChanged = true;
+            fixedVerts++;
+          } else if (Math.abs(sum - 1.0) > 1e-4 || w0 !== sWgt[v4] || w1 !== sWgt[v4 + 1] || w2 !== sWgt[v4 + 2] || w3 !== sWgt[v4 + 3]) {
+            const inv = 1.0 / sum;
+            sWgt[v4] = w0 * inv;
+            sWgt[v4 + 1] = w1 * inv;
+            sWgt[v4 + 2] = w2 * inv;
+            sWgt[v4 + 3] = w3 * inv;
+            meshChanged = true;
+            fixedVerts++;
+          }
+        }
+        if (meshChanged) {
+          geom.attributes.skinIndex.needsUpdate = true;
+          geom.attributes.skinWeight.needsUpdate = true;
+        }
+      }
+
+      if (fixedBones > 0 || fixedVerts > 0) {
+        pushUndo({ type: 'boundRig', before: beforeBound, after: captureBoundSnapshot() });
+        renderHierarchyTree();
+        updateJointPropsUI();
+        if (state.heatmapEnabled) updateHeatmapColors();
+        showToast(`已自動修復 ${fixedBones} 個骨頭命名與 ${fixedVerts.toLocaleString()} 個頂點權重`, 'success');
+      }
+      openExportValidationModal();
+    }
+
+    function openExportValidationModal() {
+      const report = validateBeforeGLBExport();
+      const modal = document.getElementById('export-validate-modal');
+      const listEl = document.getElementById('export-val-list');
+      const badgeEl = document.getElementById('export-val-summary-badge');
+      const btnFix = document.getElementById('btn-export-val-autofix');
+      const btnConfirm = document.getElementById('btn-export-val-confirm');
+
+      if (report.warningCount === 0) {
+        badgeEl.textContent = '全部通過 (0 警告)';
+        badgeEl.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        btnConfirm.textContent = '確認匯出 GLB';
+        btnConfirm.className = 'px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition';
+      } else {
+        badgeEl.textContent = `發現 ${report.warningCount} 項警告`;
+        badgeEl.className = 'text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        btnConfirm.textContent = '忽略警告並匯出 GLB';
+        btnConfirm.className = 'px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow transition';
+      }
+
+      btnFix.classList.toggle('hidden', !report.canAutoFix);
+      listEl.innerHTML = '';
+      for (const c of report.checks) {
+        const card = document.createElement('div');
+        card.className = c.ok
+          ? 'p-2.5 rounded-xl bg-emerald-950/35 border border-emerald-500/30 flex items-start gap-2.5'
+          : 'p-2.5 rounded-xl bg-amber-950/40 border border-amber-500/40 flex items-start gap-2.5';
+        card.innerHTML = `
+          <span class="text-sm shrink-0 leading-none mt-0.5">${c.ok ? '✅' : '⚠️'}</span>
+          <div class="min-w-0 flex-1">
+            <div class="font-semibold ${c.ok ? 'text-emerald-300' : 'text-amber-300'}">${c.title}</div>
+            <div class="text-[11px] text-slate-300 mt-0.5 break-words">${c.detail}</div>
+          </div>
+        `;
+        listEl.appendChild(card);
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function performActualGLBExport() {
       // 1. Reset to Bind Pose so test animation isn't baked in
       resetPose();
 
@@ -3200,6 +3543,23 @@
         { binary: true }
       );
     }
+
+    function exportRiggedGLB() {
+      if (!state.isBound) {
+        showToast('請先完成「計算權重並綁定」再匯出 GLB', 'warn');
+        return;
+      }
+      openExportValidationModal();
+    }
+
+    document.getElementById('btn-export-val-cancel').addEventListener('click', () => {
+      document.getElementById('export-validate-modal').classList.add('hidden');
+    });
+    document.getElementById('btn-export-val-autofix').addEventListener('click', autoFixExportIssues);
+    document.getElementById('btn-export-val-confirm').addEventListener('click', () => {
+      document.getElementById('export-validate-modal').classList.add('hidden');
+      performActualGLBExport();
+    });
 
     // =========================================================================
     // 9.5 UNDO / REDO & MANUAL 3D WEIGHT PAINT BRUSH
@@ -3392,6 +3752,88 @@
       updateUndoRedoUI();
     }
 
+    function captureMeshGeometrySnapshot(mesh) {
+      const geom = mesh.geometry;
+      const attrs = {};
+      for (const name of Object.keys(geom.attributes)) {
+        const a = geom.attributes[name];
+        attrs[name] = {
+          array: new a.array.constructor(a.array),
+          itemSize: a.itemSize,
+          normalized: a.normalized,
+        };
+      }
+      const idx = geom.index ? new geom.index.array.constructor(geom.index.array) : null;
+      const fs = (typeof faceSetState !== 'undefined' && faceSetState.faceSetsByGeom.has(geom))
+        ? new Int16Array(faceSetState.faceSetsByGeom.get(geom))
+        : null;
+      const uvFs = (typeof faceSetState !== 'undefined' && faceSetState.uvTriFaceSetByGeom.has(geom))
+        ? new Int16Array(faceSetState.uvTriFaceSetByGeom.get(geom))
+        : null;
+      return { attrs, idx, fs, uvFs };
+    }
+
+    function restoreMeshGeometrySnapshot(mesh, snap) {
+      if (!mesh || !mesh.geometry || !snap) return;
+      const geom = mesh.geometry;
+      for (const name of Object.keys(geom.attributes)) {
+        if (!snap.attrs[name]) geom.deleteAttribute(name);
+      }
+      for (const [name, info] of Object.entries(snap.attrs)) {
+        const copy = new info.array.constructor(info.array);
+        geom.setAttribute(name, new THREE.BufferAttribute(copy, info.itemSize, info.normalized));
+      }
+      if (snap.idx) {
+        geom.setIndex(new THREE.BufferAttribute(new snap.idx.constructor(snap.idx), 1));
+      } else {
+        geom.setIndex(null);
+      }
+      if (typeof faceSetState !== 'undefined') {
+        if (snap.fs) faceSetState.faceSetsByGeom.set(geom, new Int16Array(snap.fs));
+        else faceSetState.faceSetsByGeom.delete(geom);
+        if (snap.uvFs) faceSetState.uvTriFaceSetByGeom.set(geom, new Int16Array(snap.uvFs));
+        else faceSetState.uvTriFaceSetByGeom.delete(geom);
+        if (faceSetState.active && faceSetState.targetMesh === mesh) {
+          buildFaceSetMeshCache(mesh);
+        }
+      }
+      if (typeof uvState !== 'undefined') {
+        uvState.selectedVerts.clear();
+        if (state.mode === 'uv') refreshUVWorkspace();
+      }
+      if (state.mode === 'texture') renderTexturePreview();
+    }
+
+    function restoreUVSnapshot(mesh, uvArray) {
+      if (!mesh || !mesh.geometry || !mesh.geometry.attributes.uv || !uvArray) return;
+      const uvAttr = mesh.geometry.attributes.uv;
+      if (uvAttr.array.length !== uvArray.length) return;
+      uvAttr.array.set(uvArray);
+      uvAttr.needsUpdate = true;
+      if (state.mode === 'uv') {
+        updateUVSelectionUI();
+        drawUVCanvas();
+      } else if (state.mode === 'texture') {
+        renderTexturePreview();
+      }
+    }
+
+    function restoreFaceSetSnapshot(mesh, fsArray) {
+      if (!mesh || !mesh.geometry || !fsArray || typeof faceSetState === 'undefined') return;
+      const faceSets = getOrCreateFaceSetArray(mesh.geometry);
+      if (faceSets.length !== fsArray.length) return;
+      faceSets.set(fsArray);
+      if (faceSetState.active && faceSetState.targetMesh === mesh) {
+        syncFaceSetOverlayColors();
+        updateFaceSetSeamLines();
+      }
+      const uvFs = faceSetState.uvTriFaceSetByGeom.get(mesh.geometry);
+      if (uvFs && uvFs.length === fsArray.length) {
+        uvFs.set(fsArray);
+        if (state.mode === 'uv') drawUVCanvas();
+      }
+    }
+
     function performUndo() {
       if (state.undoStack.length === 0) return;
       const entry = state.undoStack.pop();
@@ -3405,6 +3847,15 @@
       } else if (entry.type === 'weights') {
         restoreWeightSnapshot(entry.before);
         showToast('已復原權重修改', 'info');
+      } else if (entry.type === 'uv') {
+        restoreUVSnapshot(entry.mesh, entry.before);
+        showToast('已復原 UV 編輯', 'info');
+      } else if (entry.type === 'uvTopology') {
+        restoreMeshGeometrySnapshot(entry.mesh, entry.before);
+        showToast('已復原 UV 拆解', 'info');
+      } else if (entry.type === 'faceset') {
+        restoreFaceSetSnapshot(entry.mesh, entry.before);
+        showToast('已復原分區塗色', 'info');
       }
       updateUndoRedoUI();
     }
@@ -3422,6 +3873,15 @@
       } else if (entry.type === 'weights') {
         restoreWeightSnapshot(entry.after);
         showToast('已重做權重修改', 'info');
+      } else if (entry.type === 'uv') {
+        restoreUVSnapshot(entry.mesh, entry.after);
+        showToast('已重做 UV 編輯', 'info');
+      } else if (entry.type === 'uvTopology') {
+        restoreMeshGeometrySnapshot(entry.mesh, entry.after);
+        showToast('已重做 UV 拆解', 'info');
+      } else if (entry.type === 'faceset') {
+        restoreFaceSetSnapshot(entry.mesh, entry.after);
+        showToast('已重做分區塗色', 'info');
       }
       updateUndoRedoUI();
     }
@@ -3517,6 +3977,86 @@
       return u * u * (3.0 - 2.0 * u);
     }
 
+    // 3D Uniform Spatial Hash Grid for O(k) brush-local vertex queries
+    const meshVertexGridCache = new WeakMap();
+
+    function getMeshVertexSpatialGrid(geom) {
+      const posAttr = geom.attributes.position;
+      if (!posAttr) return null;
+      const cached = meshVertexGridCache.get(geom);
+      if (cached && cached.posAttr === posAttr && cached.count === posAttr.count && cached.version === posAttr.version) {
+        return cached;
+      }
+
+      const posArr = posAttr.array;
+      const vCount = posAttr.count;
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+      for (let v = 0; v < vCount; v++) {
+        const v3 = v * 3;
+        const x = posArr[v3], y = posArr[v3 + 1], z = posArr[v3 + 2];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+
+      const spanX = Math.max(maxX - minX, 1e-4);
+      const spanY = Math.max(maxY - minY, 1e-4);
+      const spanZ = Math.max(maxZ - minZ, 1e-4);
+      const maxSpan = Math.max(spanX, spanY, spanZ);
+      const cellSize = Math.max(0.01, maxSpan / 36);
+      const invCell = 1.0 / cellSize;
+      const maxIx = Math.floor(spanX * invCell);
+      const maxIy = Math.floor(spanY * invCell);
+      const maxIz = Math.floor(spanZ * invCell);
+      const buckets = new Map();
+
+      for (let v = 0; v < vCount; v++) {
+        const v3 = v * 3;
+        const ix = Math.floor((posArr[v3] - minX) * invCell);
+        const iy = Math.floor((posArr[v3 + 1] - minY) * invCell);
+        const iz = Math.floor((posArr[v3 + 2] - minZ) * invCell);
+        const key = (ix * 1024 + iy) * 1024 + iz;
+        let list = buckets.get(key);
+        if (!list) {
+          list = [];
+          buckets.set(key, list);
+        }
+        list.push(v);
+      }
+
+      const grid = { posAttr, count: vCount, version: posAttr.version, minX, minY, minZ, invCell, maxIx, maxIy, maxIz, buckets };
+      meshVertexGridCache.set(geom, grid);
+      return grid;
+    }
+
+    function querySpatialGridVertices(grid, cx, cy, cz, radius) {
+      const results = [];
+      if (!grid) return results;
+      const { minX, minY, minZ, invCell, maxIx, maxIy, maxIz, buckets } = grid;
+      const ix0 = Math.max(0, Math.floor((cx - radius - minX) * invCell));
+      const ix1 = Math.min(maxIx, Math.floor((cx + radius - minX) * invCell));
+      const iy0 = Math.max(0, Math.floor((cy - radius - minY) * invCell));
+      const iy1 = Math.min(maxIy, Math.floor((cy + radius - minY) * invCell));
+      const iz0 = Math.max(0, Math.floor((cz - radius - minZ) * invCell));
+      const iz1 = Math.min(maxIz, Math.floor((cz + radius - minZ) * invCell));
+      if (ix0 > ix1 || iy0 > iy1 || iz0 > iz1) return results;
+
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const ixOff = ix * 1024;
+        for (let iy = iy0; iy <= iy1; iy++) {
+          const ixyOff = (ixOff + iy) * 1024;
+          for (let iz = iz0; iz <= iz1; iz++) {
+            const list = buckets.get(ixyOff + iz);
+            if (list) {
+              for (let k = 0; k < list.length; k++) results.push(list[k]);
+            }
+          }
+        }
+      }
+      return results;
+    }
+
     function applyBrushToMesh(mesh, centerLocal, boneIdx, isAdd, symKey = 'main') {
       const geom = mesh.geometry;
       const posArr = geom.attributes.position.array;
@@ -3541,9 +4081,12 @@
       }
 
       const cx = centerLocal.x, cy = centerLocal.y, cz = centerLocal.z;
+      const grid = getMeshVertexSpatialGrid(geom);
+      const candidates = querySpatialGridVertices(grid, cx, cy, cz, radius);
       let modified = false;
 
-      for (let v = 0; v < vCount; v++) {
+      for (let ci = 0; ci < candidates.length; ci++) {
+        const v = candidates[ci];
         const v3 = v * 3;
         const dx = posArr[v3] - cx;
         const dy = posArr[v3 + 1] - cy;
@@ -4650,6 +5193,8 @@
       boxCurrX: 0,
       boxCurrY: 0,
       dragVertInit: null, // Map<vertIdx, { u, v, weight }>
+      dragBeforeUV: null,
+      dragMoved: false,
     };
 
     const texState = {
@@ -4991,6 +5536,7 @@
       const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
       if (triCount <= 0) return;
 
+      const beforeSnap = captureMeshGeometrySnapshot(mesh);
       geom.computeBoundingBox();
       const bbox = geom.boundingBox;
       const size = new THREE.Vector3();
@@ -5087,6 +5633,7 @@
       geom.attributes.uv.needsUpdate = true;
 
       uvState.selectedVerts.clear();
+      pushUndo({ type: 'uvTopology', mesh, before: beforeSnap, after: captureMeshGeometrySnapshot(mesh) });
       refreshUVWorkspace();
       showToast(`已完成 6 面投影拆解！(共 ${triCount.toLocaleString()} 面 / ${newVertCount.toLocaleString()} UV 點)`, 'success');
     }
@@ -5201,6 +5748,8 @@
         }
 
         uvState.dragMode = 'move';
+        uvState.dragBeforeUV = new Float32Array(uvAttr.array);
+        uvState.dragMoved = false;
         uvState.dragVertInit = new Map();
         for (const vi of uvState.selectedVerts) {
           uvState.dragVertInit.set(vi, { u: uvAttr.getX(vi), v: uvAttr.getY(vi), weight: 1.0 });
@@ -5263,6 +5812,7 @@
         for (const [vi, init] of uvState.dragVertInit.entries()) {
           uvAttr.setXY(vi, init.u + du * init.weight, init.v + dv * init.weight);
         }
+        uvState.dragMoved = true;
         uvAttr.needsUpdate = true;
         updateUVSelectionUI();
         drawUVCanvas();
@@ -5296,9 +5846,22 @@
         }
         updateUVSelectionUI();
       }
+      if (uvState.dragMode === 'move' && uvState.dragMoved && uvState.dragBeforeUV) {
+        const mesh = getCurrentUVMesh();
+        if (mesh && mesh.geometry.attributes.uv) {
+          pushUndo({
+            type: 'uv',
+            mesh,
+            before: uvState.dragBeforeUV,
+            after: new Float32Array(mesh.geometry.attributes.uv.array),
+          });
+        }
+      }
       uvState.isDragging = false;
       uvState.dragMode = null;
       uvState.dragVertInit = null;
+      uvState.dragBeforeUV = null;
+      uvState.dragMoved = false;
       drawUVCanvas();
     });
 
@@ -5367,10 +5930,12 @@
       const v = parseFloat(document.getElementById('input-uv-v').value);
       if (Number.isNaN(u) || Number.isNaN(v)) return;
       const uvAttr = mesh.geometry.attributes.uv;
+      const beforeUV = new Float32Array(uvAttr.array);
       for (const idx of uvState.selectedVerts) {
         uvAttr.setXY(idx, u, v);
       }
       uvAttr.needsUpdate = true;
+      pushUndo({ type: 'uv', mesh, before: beforeUV, after: new Float32Array(uvAttr.array) });
       drawUVCanvas();
       showToast(`已將 ${uvState.selectedVerts.size} 個 UV 點設為 (${u.toFixed(3)}, ${v.toFixed(3)})`, 'info');
     });
@@ -5379,6 +5944,7 @@
       const mesh = getCurrentUVMesh();
       if (!mesh || !mesh.geometry.attributes.uv) return;
       const uvAttr = mesh.geometry.attributes.uv;
+      const beforeUV = new Float32Array(uvAttr.array);
       const targets = uvState.selectedVerts.size > 0
         ? Array.from(uvState.selectedVerts)
         : Array.from({ length: uvAttr.count }, (_, i) => i);
@@ -5391,6 +5957,7 @@
         uvAttr.setXY(i, nu, nv);
       }
       uvAttr.needsUpdate = true;
+      pushUndo({ type: 'uv', mesh, before: beforeUV, after: new Float32Array(uvAttr.array) });
       updateUVSelectionUI();
       drawUVCanvas();
     }
@@ -5408,8 +5975,10 @@
         showToast('此網格已重新拆解拓撲，無法還原至拆解前 UV', 'warn');
         return;
       }
+      const beforeUV = new Float32Array(mesh.geometry.attributes.uv.array);
       mesh.geometry.attributes.uv.array.set(backup);
       mesh.geometry.attributes.uv.needsUpdate = true;
+      pushUndo({ type: 'uv', mesh, before: beforeUV, after: new Float32Array(mesh.geometry.attributes.uv.array) });
       updateUVSelectionUI();
       drawUVCanvas();
       showToast('已還原此網格原始 UV', 'info');
@@ -5453,7 +6022,7 @@
       relaxIters: 8,
       isBrushing: false,
       strokeDirty: false,
-      undoStack: [],
+      strokeBefore: null,
       prevShowRig: true,
       prevDisplayMode: 'xray',
     };
@@ -5709,12 +6278,6 @@
       faceSetState.seamLines = lines;
     }
 
-    function pushFaceSetUndo(geom) {
-      const faceSets = getOrCreateFaceSetArray(geom);
-      faceSetState.undoStack.push(new Int16Array(faceSets));
-      if (faceSetState.undoStack.length > 20) faceSetState.undoStack.shift();
-    }
-
     function enterFaceSetMode() {
       const meshes = getActiveModelMeshes();
       if (meshes.length === 0) {
@@ -5727,7 +6290,7 @@
 
       faceSetState.prevShowRig = state.showRig;
       faceSetState.prevDisplayMode = state.displayMode;
-      faceSetState.undoStack = [];
+      faceSetState.strokeBefore = null;
       faceSetState._entering = true;
       setMode('edit');
       faceSetState._entering = false;
@@ -5818,7 +6381,7 @@
       const newId = faceSetState.activeSetId;
       if (origId === newId) return;
 
-      pushFaceSetUndo(mesh.geometry);
+      const beforeFS = new Int16Array(faceSets);
       const visited = new Uint8Array(faceSetState.triCount);
       const queue = [startTri];
       visited[startTri] = 1;
@@ -5835,6 +6398,7 @@
           }
         }
       }
+      pushUndo({ type: 'faceset', mesh, before: beforeFS, after: new Int16Array(faceSets) });
       syncFaceSetOverlayColors();
       updateFaceSetSeamLines();
       showToast(`已填色 ${queue.length.toLocaleString()} 個相連三角面`, 'info');
@@ -5884,7 +6448,7 @@
       orbitControls.enabled = false;
       faceSetState.isBrushing = true;
       faceSetState.strokeDirty = false;
-      pushFaceSetUndo(faceSetState.targetMesh.geometry);
+      faceSetState.strokeBefore = new Int16Array(getOrCreateFaceSetArray(faceSetState.targetMesh.geometry));
       handleFaceSetPointerMove(e);
     }
 
@@ -5917,11 +6481,16 @@
         faceSetState.isBrushing = false;
         orbitControls.enabled = true;
         brushFillMat.opacity = 0.14;
-        if (faceSetState.strokeDirty) {
+        if (faceSetState.strokeDirty && faceSetState.strokeBefore && faceSetState.targetMesh) {
+          pushUndo({
+            type: 'faceset',
+            mesh: faceSetState.targetMesh,
+            before: faceSetState.strokeBefore,
+            after: new Int16Array(getOrCreateFaceSetArray(faceSetState.targetMesh.geometry)),
+          });
           updateFaceSetSeamLines();
-        } else {
-          faceSetState.undoStack.pop();
         }
+        faceSetState.strokeBefore = null;
         faceSetState.strokeDirty = false;
       }
     }
@@ -5941,6 +6510,7 @@
       const triCount = idxAttr ? Math.floor(idxAttr.count / 3) : Math.floor(posAttr.count / 3);
       if (triCount <= 0) return;
 
+      const beforeSnap = captureMeshGeometrySnapshot(mesh);
       const faceSets = getOrCreateFaceSetArray(geom);
       const posCount = posAttr.count;
 
@@ -6326,6 +6896,7 @@
       // Preserve painted Face Sets on the newly rebuilt topology
       faceSetState.faceSetsByGeom.set(geom, newTriFaceSets);
       faceSetState.uvTriFaceSetByGeom.set(geom, newTriFaceSets);
+      pushUndo({ type: 'uvTopology', mesh, before: beforeSnap, after: captureMeshGeometrySnapshot(mesh) });
 
       const elapsed = (performance.now() - t0).toFixed(0);
       if (faceSetState.active) {
@@ -6374,19 +6945,13 @@
     document.getElementById('select-fs-unwrap-method').addEventListener('change', (e) => {
       faceSetState.unwrapMethod = e.target.value;
     });
-    document.getElementById('btn-fs-undo').addEventListener('click', () => {
-      if (!faceSetState.targetMesh || faceSetState.undoStack.length === 0) return;
-      const prev = faceSetState.undoStack.pop();
-      const faceSets = getOrCreateFaceSetArray(faceSetState.targetMesh.geometry);
-      faceSets.set(prev);
-      syncFaceSetOverlayColors();
-      updateFaceSetSeamLines();
-    });
+    document.getElementById('btn-fs-undo').addEventListener('click', performUndo);
     document.getElementById('btn-fs-clear').addEventListener('click', () => {
       if (!faceSetState.targetMesh) return;
-      pushFaceSetUndo(faceSetState.targetMesh.geometry);
       const faceSets = getOrCreateFaceSetArray(faceSetState.targetMesh.geometry);
+      const beforeFS = new Int16Array(faceSets);
       faceSets.fill(0);
+      pushUndo({ type: 'faceset', mesh: faceSetState.targetMesh, before: beforeFS, after: new Int16Array(faceSets) });
       syncFaceSetOverlayColors();
       updateFaceSetSeamLines();
       showToast('已清空所有分區塗色', 'info');
@@ -7278,10 +7843,194 @@
       renderer.render(scene, camera);
     }
 
+    // =========================================================================
+    // 10.7 OFFLINE LIBRARY DOWNLOADER & PATH MEMORY
+    // =========================================================================
+    window.__RIG_APP_BOOTED__ = true;
+
+    const THREE_CDN_BASE = 'https://cdn.jsdelivr.net/npm/three@0.169.0/';
+    const OFFLINE_THREE_ENTRY_FILES = [
+      { remote: `${THREE_CDN_BASE}build/three.module.js`, local: 'three/three.module.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/controls/OrbitControls.js`, local: 'three/addons/controls/OrbitControls.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/controls/TransformControls.js`, local: 'three/addons/controls/TransformControls.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/loaders/GLTFLoader.js`, local: 'three/addons/loaders/GLTFLoader.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/exporters/GLTFExporter.js`, local: 'three/addons/exporters/GLTFExporter.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/environments/RoomEnvironment.js`, local: 'three/addons/environments/RoomEnvironment.js' },
+      { remote: `${THREE_CDN_BASE}examples/jsm/utils/BufferGeometryUtils.js`, local: 'three/addons/utils/BufferGeometryUtils.js' },
+    ];
+
+    function resolveRelativePath(baseLocalPath, relImport) {
+      const parts = baseLocalPath.split('/');
+      parts.pop();
+      for (const seg of relImport.split('/')) {
+        if (!seg || seg === '.') continue;
+        if (seg === '..') parts.pop();
+        else parts.push(seg);
+      }
+      return parts.join('/');
+    }
+
+    async function writeTextFileToDir(rootDirHandle, relPath, text) {
+      const segments = relPath.split('/').filter(Boolean);
+      const fileName = segments.pop();
+      let dir = rootDirHandle;
+      for (const folder of segments) {
+        dir = await dir.getDirectoryHandle(folder, { create: true });
+      }
+      const fh = await dir.getFileHandle(fileName, { create: true });
+      const writable = await fh.createWritable();
+      await writable.write(text);
+      await writable.close();
+    }
+
+    async function fetchTextWithFallback(urls) {
+      let lastErr = null;
+      for (const url of urls) {
+        try {
+          const res = await fetch(url, { mode: 'cors' });
+          if (res.ok) return await res.text();
+          lastErr = new Error(`HTTP ${res.status} (${url})`);
+        } catch (err) {
+          lastErr = err;
+        }
+      }
+      throw lastErr || new Error('下載失敗');
+    }
+
+    function updateOfflineLibUI() {
+      const cfg = window.__RIG_LIB_CONFIG__ || { useLocal: false, path: './libs' };
+      const savedPath = localStorage.getItem('rigStudio_libPath') || cfg.path || './libs';
+      const badge = document.getElementById('lib-mode-badge');
+      const input = document.getElementById('input-offline-lib-path');
+      const btnToggle = document.getElementById('btn-toggle-lib-mode');
+      const statusEl = document.getElementById('offline-lib-status');
+
+      if (input) input.value = savedPath;
+      if (cfg.useLocal) {
+        if (badge) {
+          badge.textContent = '本機離線';
+          badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+        if (btnToggle) btnToggle.textContent = '切換回 CDN 線上讀取並重整';
+        if (statusEl) {
+          statusEl.textContent = `目前離線讀取：${cfg.path}`;
+          statusEl.className = 'text-[10px] text-emerald-400 truncate';
+        }
+      } else {
+        if (badge) {
+          badge.textContent = 'CDN 線上';
+          badge.className = 'text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300';
+        }
+        if (btnToggle) btnToggle.textContent = '切換為本機離線讀取並重整';
+        if (statusEl) {
+          statusEl.textContent = `記憶路徑：${savedPath}（目前使用 CDN）`;
+          statusEl.className = 'text-[10px] text-slate-500 truncate';
+        }
+      }
+    }
+
+    async function downloadOfflineLibrariesToFolder() {
+      if (!('showDirectoryPicker' in window)) {
+        showToast('此瀏覽器不支援指定本機資料夾寫入，請使用桌面版 Chrome / Edge', 'warn');
+        return;
+      }
+      const statusEl = document.getElementById('offline-lib-status');
+      const btn = document.getElementById('btn-download-offline-libs');
+      let dirHandle;
+      try {
+        dirHandle = await window.showDirectoryPicker({
+          id: 'universal-glb-rigger-libs',
+          mode: 'readwrite',
+        });
+      } catch (err) {
+        if (err && err.name !== 'AbortError') showToast('無法取得資料夾權限', 'warn');
+        return;
+      }
+
+      btn.disabled = true;
+      try {
+        // 1. Download Tailwind Play CDN
+        statusEl.textContent = '正在下載 Tailwind CSS...';
+        statusEl.className = 'text-[10px] text-cyan-400 truncate';
+        const twCode = await fetchTextWithFallback([
+          'https://cdn.tailwindcss.com',
+          'https://cdn.jsdelivr.net/npm/tailwindcss-cdn@3.4.10/tailwindcss.js',
+        ]);
+        await writeTextFileToDir(dirHandle, 'tailwindcss.js', twCode);
+
+        // 2. Download Three.js core + addons & recursively resolve relative JS imports
+        const queue = [...OFFLINE_THREE_ENTRY_FILES];
+        const visited = new Set(queue.map((q) => q.remote));
+        let doneCount = 1;
+        const importRe = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"](\.[^'"]+\.js)['"]/g;
+
+        while (queue.length > 0) {
+          const item = queue.shift();
+          statusEl.textContent = `下載中 (${doneCount})：${item.local}`;
+          const code = await fetchTextWithFallback([item.remote]);
+          await writeTextFileToDir(dirHandle, item.local, code);
+          doneCount++;
+
+          let m;
+          importRe.lastIndex = 0;
+          while ((m = importRe.exec(code)) !== null) {
+            const relSpec = m[1];
+            const depRemote = new URL(relSpec, item.remote).href;
+            if (!visited.has(depRemote)) {
+              visited.add(depRemote);
+              const depLocal = resolveRelativePath(item.local, relSpec);
+              queue.push({ remote: depRemote, local: depLocal });
+            }
+          }
+        }
+
+        const rememberedPath = `./${dirHandle.name}`;
+        localStorage.setItem('rigStudio_libPath', rememberedPath);
+        await idbSet('offlineLibDirHandle', dirHandle);
+        updateOfflineLibUI();
+
+        statusEl.textContent = `下載完成！共 ${doneCount} 檔 → ${rememberedPath}`;
+        statusEl.className = 'text-[10px] text-emerald-400 truncate';
+        showToast(`離線函式庫已下載至「${dirHandle.name}」（共 ${doneCount} 檔），已記住路徑 ${rememberedPath}`, 'success');
+      } catch (err) {
+        console.error('Offline lib download error:', err);
+        statusEl.textContent = `下載失敗：${err.message || '請確認網路連線'}`;
+        statusEl.className = 'text-[10px] text-rose-400 truncate';
+        showToast(`下載離線函式庫失敗：${err.message || '請確認網路連線'}`, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function initOfflineLibManager() {
+      updateOfflineLibUI();
+      document.getElementById('btn-download-offline-libs')?.addEventListener('click', downloadOfflineLibrariesToFolder);
+      document.getElementById('btn-save-lib-path')?.addEventListener('click', () => {
+        const input = document.getElementById('input-offline-lib-path');
+        const val = (input?.value || '').trim().replace(/\/+$/, '');
+        if (!val) {
+          showToast('請輸入有效的函式庫路徑（例如 ./libs）', 'warn');
+          return;
+        }
+        localStorage.setItem('rigStudio_libPath', val);
+        updateOfflineLibUI();
+        showToast(`已記住離線函式庫讀取路徑：${val}`, 'success');
+      });
+      document.getElementById('btn-toggle-lib-mode')?.addEventListener('click', () => {
+        const cfg = window.__RIG_LIB_CONFIG__ || { useLocal: false };
+        const input = document.getElementById('input-offline-lib-path');
+        const val = (input?.value || './libs').trim().replace(/\/+$/, '');
+        localStorage.setItem('rigStudio_libPath', val);
+        localStorage.setItem('rigStudio_libMode', cfg.useLocal ? 'cdn' : 'local');
+        location.reload();
+      });
+    }
+
     // Boot with Demo Mermaid so the workspace is immediately interactive
     window.addEventListener('load', () => {
       loadDemoMermaidModel();
       initProjectSaveSystem();
+      initOfflineLibManager();
       animate();
     });
   </script>
